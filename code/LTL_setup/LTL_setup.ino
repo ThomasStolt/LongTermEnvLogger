@@ -1,17 +1,36 @@
 #include <ESP8266WiFi.h>
-#include <OneWire.h>
-#include <DallasTemperature.h>
+#include <Wire.h>
 #include "credentials.h"
 
 // LTL Setup Sketch
-// Flash once to discover DS18B20 address, ESP MAC address, and nearby WiFi networks.
+// Flash once to check the SHT40 sensor, read the ESP MAC address, and scan nearby WiFi networks.
 // Also verifies WiFi credentials by attempting a real connection.
 // Output is read by ltl_programmer.py to configure the production firmware.
 // Serial: 115200 baud. Output ends with SETUP_DONE.
 
-#define ONE_WIRE_BUS 12
-OneWire oneWire(ONE_WIRE_BUS);
-DallasTemperature sensors(&oneWire);
+#define SHT40_ADDR 0x44  // on the sensor island: SDA = GPIO12, SCL = GPIO14
+
+// Send one command, then read two CRC-checked 16-bit words; false on NACK or CRC error
+bool sht40_cmd(uint8_t cmd, uint16_t &a, uint16_t &b) {
+  Wire.beginTransmission(SHT40_ADDR);
+  Wire.write(cmd);
+  if (Wire.endTransmission() != 0) return false;
+  delay(10);  // longest command (0xFD measurement) takes 8.3 ms
+  uint8_t d[6];
+  if (Wire.requestFrom(SHT40_ADDR, 6) != 6) return false;
+  for (int i = 0; i < 6; i++) d[i] = Wire.read();
+  for (int w = 0; w < 6; w += 3) {  // Sensirion CRC-8: poly 0x31, init 0xFF
+    uint8_t crc = 0xFF;
+    for (int i = 0; i < 2; i++) {
+      crc ^= d[w + i];
+      for (int k = 0; k < 8; k++) crc = (crc & 0x80) ? (crc << 1) ^ 0x31 : crc << 1;
+    }
+    if (crc != d[w + 2]) return false;
+  }
+  a = (d[0] << 8) | d[1];
+  b = (d[3] << 8) | d[4];
+  return true;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -25,22 +44,17 @@ void setup() {
   Serial.print("MAC:");
   Serial.println(WiFi.macAddress());
 
-  // DS18B20 address
-  Serial.println("DBG:DS18B20");
-  sensors.begin();
-  if (sensors.getDeviceCount() == 0) {
-    Serial.println("DS18B20:NOT_FOUND");
+  // SHT40: serial number + one measurement. Format: SHT40:<serial hex>|<°C>|<%RH>
+  Serial.println("DBG:SHT40");
+  Wire.begin(12, 14);
+  uint16_t s1, s2, rawT, rawRH;
+  if (!sht40_cmd(0x89, s1, s2) || !sht40_cmd(0xFD, rawT, rawRH)) {
+    Serial.println("SHT40:NOT_FOUND");
   } else {
-    DeviceAddress addr;
-    sensors.getAddress(addr, 0);
-    Serial.print("DS18B20:");
-    for (int i = 0; i < 8; i++) {
-      if (i > 0) Serial.print(",");
-      Serial.print("0x");
-      if (addr[i] < 0x10) Serial.print("0");  // zero-pad single hex digits
-      Serial.print(addr[i], HEX);
-    }
-    Serial.println();
+    char line[48];
+    snprintf(line, sizeof(line), "SHT40:%04X%04X|%.2f|%.1f", s1, s2,
+             -45.0 + 175.0 * rawT / 65535.0, constrain(-6.0 + 125.0 * rawRH / 65535.0, 0.0, 100.0));
+    Serial.println(line);
   }
 
   // WiFi scan (passive scan — no connection yet)

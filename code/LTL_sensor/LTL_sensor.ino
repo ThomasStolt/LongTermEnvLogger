@@ -1,7 +1,7 @@
 #include <ESP8266WiFi.h>
-#include <PubSubClient.h>
-#include <OneWire.h>
-#include <DallasTemperature.h>
+#include <WiFiUdp.h>
+#include <EEPROM.h>
+#include <Wire.h>
 #include "credentials.h"
 
 static_assert(net_mask >= 1 && net_mask <= 30,
@@ -15,12 +15,10 @@ constexpr uint32_t _subnet_bits = 0xFFFFFFFFu << (32 - net_mask);
 // Room number — substituted by ltl_programmer.py (must be 1–254, used as IP last octet)
 const int roomNumber = /*ROOM_NUMBER*/101;
 
-// DS18B20 sensor address — substituted by ltl_programmer.py
-// Flash LTL_setup.ino once to discover this address
-DeviceAddress sensorAddr = /*DS18B20_ADDR*/{ 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-
-// Voltage limit (~2.7V) — prevents LiIon deep discharge
-const int volt_limit = 560;
+// Voltage limit (~3.3V) — below this the TPS73733 drops out and the ESP nears brownout anyway.
+// Stopping here also leaves a flat cell some margin to recover from a small solar cell (V5).
+// ADC = Vbat * 10k/(39k+10k) * 1023 / 1.0V; calibrate per board, the ESP8266 ADC varies.
+const int volt_limit = 690;
 
 // Static IP (last octet = room number) — prefix from credentials.h
 IPAddress staticIP(net_a, net_b, net_c, roomNumber);
@@ -29,72 +27,84 @@ IPAddress subnet  ((_subnet_bits>>24)&0xFF, (_subnet_bits>>16)&0xFF,
                    (_subnet_bits>>8)&0xFF,   _subnet_bits&0xFF);
 IPAddress dns     (dns_a, dns_b, dns_c, dns_d);
 
-// Optional BSSID/channel pinning — saves ~200-400ms per cycle by skipping WiFi channel scan.
-// Only reliable with a single fixed access point on a manually configured fixed channel.
-// ltl_programmer.py uncomments this line when a BSSID is selected during programming.
-// #define USE_BSSID
-#ifdef USE_BSSID
-  const uint8_t wifi_bssid[6] = /*BSSID*/{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-  const int wifi_channel = /*WIFI_CHANNEL*/1;
-#endif
+// Readings go as one UDP datagram to ltl_udp_bridge.py on the MQTT broker host (mqtt_server),
+// which publishes them to MQTT and answers "OK". No TCP/MQTT handshakes on the sensor.
+const uint16_t udp_port = 1885;
 
-char temp_topic[30];
-char volt_topic[30];
+// Learned access point (BSSID + channel) in flash: connecting to it skips the channel scan.
+// Written only when the AP changes (flash wear), so normally never after the first wake.
+struct ApMemo { uint8_t magic, channel, bssid[6]; };
+const uint8_t AP_MAGIC = 0xA5;
+const unsigned long PINNED_TIMEOUT_MS = 1000;  // pinned connects take ~0.2-0.4 s; then fall back
 
-#define ONE_WIRE_BUS 12
+// GPIO13 (ESP-12F pad 7, otherwise unused): HIGH from WiFi connected until the bridge answered.
+// Scope timing marker together with the 3.3 V rail (power on/off).
+#define MARK_PIN 13
+
+// SHT40 temperature/humidity sensor on the board's sensor island (I2C address 0x44)
+#define SDA_PIN 12
+#define SCL_PIN 14
+#define SHT40_ADDR 0x44
 #define DONE 15
-OneWire oneWire(ONE_WIRE_BUS);
-DallasTemperature sensors(&oneWire);
 
-WiFiClient espClient;
-PubSubClient client(espClient);
+// Sensirion CRC-8 (poly 0x31, init 0xFF) over one 16-bit word
+uint8_t sht_crc(const uint8_t *d) {
+  uint8_t crc = 0xFF;
+  for (int i = 0; i < 2; i++) {
+    crc ^= d[i];
+    for (int b = 0; b < 8; b++) crc = (crc & 0x80) ? (crc << 1) ^ 0x31 : crc << 1;
+  }
+  return crc;
+}
 
-void setup_wifi() {
-  unsigned long startAttemptTime = millis();
+// Read the result of a measurement started with 0xFD; false on NACK or CRC error
+bool sht40_read(float &t, float &rh) {
+  uint8_t d[6];
+  if (Wire.requestFrom(SHT40_ADDR, 6) != 6) return false;
+  for (int i = 0; i < 6; i++) d[i] = Wire.read();
+  if (sht_crc(d) != d[2] || sht_crc(d + 3) != d[5]) return false;
+  t  = -45.0f + 175.0f * ((d[0] << 8) | d[1]) / 65535.0f;
+  rh = constrain(-6.0f + 125.0f * ((d[3] << 8) | d[4]) / 65535.0f, 0.0f, 100.0f);
+  return true;
+}
+
+// Connect to WiFi: first to the learned AP, else a normal (scanning) connect.
+// Returns 1 = pinned connect worked, 0 = normal connect, -1 = no WiFi (power already cut).
+int setup_wifi() {
+  WiFi.persistent(false);  // the SDK would otherwise rewrite its flash config when pinning changes
   WiFi.forceSleepWake();
   char hostname[11];
   sprintf(hostname, "sensor_%03d", roomNumber);
   WiFi.hostname(hostname);
   WiFi.config(staticIP, gateway, subnet, dns);
-#ifdef USE_BSSID
-  WiFi.begin(ssid, password, wifi_channel, wifi_bssid);
-#else
-  WiFi.begin(ssid, password);
-#endif
-  while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < 5000) {
-    delay(100);
-  }
-  if (WiFi.status() != WL_CONNECTED) {
-    digitalWrite(DONE, HIGH);
-    return;  // hardware cuts power immediately; return ensures no further code runs
-  }
-}
 
-void reconnect() {
-  char clientId[20];
-  sprintf(clientId, "room_%03d", roomNumber);
-  sprintf(temp_topic, "sensor/temp/%03d", roomNumber);
-  sprintf(volt_topic, "sensor/volt/%03d", roomNumber);
-  client.setServer(mqtt_server, mqtt_port);
-  unsigned long startAttemptTime = millis();  // unsigned long matches millis() return type
-  while (!client.connected()) {
-    if (client.connect(clientId)) {
-      break;
-    } else {
-      delay(100);
-      if (millis() - startAttemptTime > 5000) {
-        digitalWrite(DONE, HIGH);
-        return;  // hardware cuts power immediately; return ensures no further code runs
-      }
-    }
+  ApMemo ap;
+  EEPROM.begin(sizeof(ApMemo));
+  EEPROM.get(0, ap);
+  if (ap.magic == AP_MAGIC) {
+    WiFi.begin(ssid, password, ap.channel, ap.bssid);
+    if (WiFi.waitForConnectResult(PINNED_TIMEOUT_MS) == WL_CONNECTED) return 1;
+    WiFi.disconnect();
   }
+  WiFi.begin(ssid, password);
+  if (WiFi.waitForConnectResult(5000) != WL_CONNECTED) {
+    digitalWrite(DONE, HIGH);
+    return -1;  // hardware cuts power immediately
+  }
+  ApMemo now = { AP_MAGIC, (uint8_t)WiFi.channel() };
+  memcpy(now.bssid, WiFi.BSSID(), 6);
+  if (memcmp(&now, &ap, sizeof(ApMemo)) != 0) {  // learn the new AP (rare flash write)
+    EEPROM.put(0, now);
+    EEPROM.commit();
+  }
+  return 0;
 }
 
 void setup() {
   WiFi.forceSleepBegin();
-  sensors.begin();
-  sensors.setResolution(sensorAddr, 9);  // 9-bit: ~94ms conversion, ±0.5°C. Persists in sensor EEPROM.
+  Wire.begin(SDA_PIN, SCL_PIN);
   pinMode(DONE, OUTPUT);
+  pinMode(MARK_PIN, OUTPUT);
 }
 
 void loop() {
@@ -104,33 +114,45 @@ void loop() {
     digitalWrite(DONE, HIGH);
     return;
   }
-  char voltPayload[5];
-  snprintf(voltPayload, sizeof(voltPayload), "%d", adcValue);
+  // Start an SHT40 high-precision measurement (max 8.3 ms). It runs while WiFi connects;
+  // the sensor holds the result until it is read.
+  Wire.beginTransmission(SHT40_ADDR);
+  Wire.write(0xFD);
+  Wire.endTransmission();
+  unsigned long measureStart = millis();
 
-  // Start async temperature conversion (94ms at 9-bit resolution).
-  // WiFi + MQTT connect (~2s total) runs while the DS18B20 converts in the background,
-  // so the conversion adds zero time to the critical path.
-  sensors.setWaitForConversion(false);
-  sensors.requestTemperatures();
+  int pinned = setup_wifi();
+  if (pinned < 0) return;
+  digitalWrite(MARK_PIN, HIGH);
 
-  setup_wifi();
-  if (!client.connected()) { reconnect(); }
-  client.loop();
+  // WiFi takes far longer than the measurement; this is only a safety net.
+  while (millis() - measureStart < 10) delay(1);
 
-#ifdef USE_BSSID
-  // With BSSID pinning, WiFi may connect in <94ms — add guard to ensure conversion is complete.
-  delay(100);
-#endif
+  // Datagram: room;temp;hum;adc;awake_ms;pinned  (temp/hum empty on a sensor bus/CRC error)
+  char tempString[8] = "", humString[8] = "";
+  float temperature, humidity;
+  if (sht40_read(temperature, humidity)) {
+    dtostrf(temperature, 1, 2, tempString);
+    dtostrf(humidity, 1, 1, humString);
+  }
+  char msg[64];
+  snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d",
+           roomNumber, tempString, humString, adcValue, millis(), pinned);
 
-  // Read temperature — conversion guaranteed complete by now
-  float temperature = sensors.getTempC(sensorAddr);
-  char tempString[8];
-  dtostrf(temperature, 1, 2, tempString);
-
-  client.publish(temp_topic, tempString);
-  client.publish(volt_topic, voltPayload);
-  client.loop();  // flush send buffer
-  delay(200);     // allow lwIP TCP stack to transmit before power is cut
+  // Send, wait up to 100 ms for the bridge's "OK", send once more if it didn't come
+  IPAddress bridge;
+  bridge.fromString(mqtt_server);
+  WiFiUDP udp;
+  udp.begin(udp_port);
+  for (int attempt = 0; attempt < 2; attempt++) {
+    udp.beginPacket(bridge, udp_port);
+    udp.write(msg);
+    udp.endPacket();
+    unsigned long sent = millis();
+    while (millis() - sent < 100 && !udp.parsePacket()) delay(1);
+    if (udp.available()) break;
+  }
+  digitalWrite(MARK_PIN, LOW);
 
   // Cut power to the entire circuit
   digitalWrite(DONE, HIGH);
