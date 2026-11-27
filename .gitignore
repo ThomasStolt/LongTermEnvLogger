@@ -3,3 +3,8 @@ credentials_*.h
 .DS_Store
 .worktrees/
 tool/sensors.csv
+__pycache__/
+tool/sensors_*.csv
+kicad_5.0/kicad_5.0-backups/
+kicad_5.0/.history/
+kicad_5.0/*.kicad_prl
