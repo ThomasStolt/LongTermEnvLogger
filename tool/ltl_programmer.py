@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """LTL Sensor Programmer — TUI-based two-step ESP8266 flash tool."""
 
-__version__ = "1.2.0"
+__version__ = "5.0.0"   # aligned with the hardware revision (board V5)
 
 import csv
 import re
@@ -38,8 +38,8 @@ PROJECT_ROOT = Path(__file__).parent.parent
 SETUP_SKETCH_DIR = PROJECT_ROOT / "code" / "LTL_setup"
 SENSOR_SKETCH = PROJECT_ROOT / "code" / "LTL_sensor" / "LTL_sensor.ino"
 CSV_FIELDNAMES = [
-    "timestamp", "room_number", "mac_address", "ds18b20_address",
-    "location", "ssid", "bssid", "channel",
+    "timestamp", "room_number", "mac_address", "sensor_serial",
+    "location", "ssid",
 ]
 
 
@@ -49,8 +49,9 @@ def parse_serial_output(lines: list) -> dict:
     """Parse lines from LTL_setup sketch serial output."""
     result = {
         "mac": None,
-        "ds18b20": None,
-        "ds18b20_error": False,
+        "sht40": None,           # serial number (hex)
+        "sht40_reading": None,   # (temperature °C, humidity %RH) as strings
+        "sht40_error": False,
         "wifi_networks": [],
         "wifi_none": False,
         "wifi_ok": False,
@@ -61,10 +62,13 @@ def parse_serial_output(lines: list) -> dict:
         line = line.strip()
         if line.startswith("MAC:"):
             result["mac"] = line[4:]
-        elif line == "DS18B20:NOT_FOUND":
-            result["ds18b20_error"] = True
-        elif line.startswith("DS18B20:"):
-            result["ds18b20"] = line[8:]
+        elif line == "SHT40:NOT_FOUND":
+            result["sht40_error"] = True
+        elif line.startswith("SHT40:"):
+            parts = line[6:].split("|")
+            result["sht40"] = parts[0]
+            if len(parts) == 3:
+                result["sht40_reading"] = (parts[1], parts[2])
         elif line == "WIFI:NONE":
             result["wifi_none"] = True
         elif line.startswith("WIFI:"):
@@ -88,53 +92,10 @@ def parse_serial_output(lines: list) -> dict:
     return result
 
 
-def format_ds18b20_c_array(raw: str) -> str:
-    """Convert DS18B20 serial format to C array literal."""
-    parts = [p.strip() for p in raw.split(",")]
-    if len(parts) != 8:
-        raise ValueError(f"DS18B20 address must be 8 bytes, got {len(parts)}: {raw!r}")
-    return "{ " + ", ".join(parts) + " }"
-
-
-def format_bssid_c_array(bssid: str) -> str:
-    """Convert BSSID string (AA:BB:CC:DD:EE:FF) to C array literal."""
-    parts = [p.strip() for p in bssid.split(":")]
-    if len(parts) != 6:
-        raise ValueError(f"BSSID must be 6 bytes, got {len(parts)}: {bssid!r}")
-    return "{ " + ", ".join(f"0x{p.upper()}" for p in parts) + " }"
-
-
-def substitute_template(
-    content: str,
-    room_number: int,
-    ds18b20_array: str,
-    bssid_array: str = None,
-    channel: int = None,
-) -> str:
-    """Apply placeholder substitutions to LTL_sensor.ino content."""
-    content = re.sub(
-        r"/\*ROOM_NUMBER\*/\d+",
-        f"/*ROOM_NUMBER*/{room_number}",
-        content,
-    )
-    content = re.sub(
-        r"/\*DS18B20_ADDR\*/\{[^}]+\}",
-        f"/*DS18B20_ADDR*/{ds18b20_array}",
-        content,
-    )
-    if bssid_array is not None and channel is not None:
-        content = content.replace("// #define USE_BSSID", "#define USE_BSSID")
-        content = re.sub(
-            r"/\*BSSID\*/\{[^}]+\}",
-            f"/*BSSID*/{bssid_array}",
-            content,
-        )
-        content = re.sub(
-            r"/\*WIFI_CHANNEL\*/\d+",
-            f"/*WIFI_CHANNEL*/{channel}",
-            content,
-        )
-    return content
+def substitute_template(content: str, room_number: int) -> str:
+    """Apply placeholder substitutions to LTL_sensor.ino content.
+    The access point is not baked in: the sensor learns it on its first wake in the room."""
+    return re.sub(r"/\*ROOM_NUMBER\*/\d+", f"/*ROOM_NUMBER*/{room_number}", content)
 
 
 def find_credentials_files(project_root: Path) -> list:
@@ -321,12 +282,25 @@ def append_csv_row(csv_path: Path, row: dict) -> None:
         writer.writerow(row)
 
 
+def read_csv_rows(csv_path: Path) -> list:
+    """Read sensors.csv rows, migrating registries from before board V5:
+    ds18b20_address -> sensor_serial; the unused bssid/channel columns are dropped."""
+    if not csv_path.exists():
+        return []
+    with open(csv_path, newline="") as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
+        old = r.pop("ds18b20_address", None)
+        if old is not None:
+            r.setdefault("sensor_serial", old)
+        r.pop("bssid", None)
+        r.pop("channel", None)
+    return rows
+
+
 def upsert_csv_row(csv_path: Path, row: dict) -> None:
     """Insert or update a row in sensors.csv, keyed by room_number (numeric match)."""
-    rows = []
-    if csv_path.exists():
-        with open(csv_path, newline="") as f:
-            rows = list(csv.DictReader(f))
+    rows = read_csv_rows(csv_path)
     try:
         key = int(row["room_number"])
     except (KeyError, ValueError):
@@ -352,9 +326,7 @@ def delete_csv_row(csv_path: Path, room_number: int) -> None:
     """Remove the row with the given room_number from sensors.csv."""
     if not csv_path.exists():
         return
-    with open(csv_path, newline="") as f:
-        rows = list(csv.DictReader(f))
-    rows = [r for r in rows if _room_int(r.get("room_number", "")) != room_number]
+    rows = [r for r in read_csv_rows(csv_path) if _room_int(r.get("room_number", "")) != room_number]
     with open(csv_path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=CSV_FIELDNAMES)
         writer.writeheader()
@@ -403,26 +375,30 @@ def _compile_sketch(fqbn: str, sketch_dir: Path) -> subprocess.CompletedProcess:
 
 # ── GPIO instruction strings ───────────────────────────────────────────────────
 
+# Board V5: the TPL5111 only powers the ESP after WAKE (or the 5-min timer). WAKE is ignored while
+# the ESP is already on, so RESET follows to enter the bootloader in either case.
+_FLASH_MODE_STEPS = (
+    "  1.  Press and hold  [bold]FLASH[/bold]\n"
+    "  2.  Tap  [bold]WAKE[/bold]   [dim](switches the power on)[/dim]\n"
+    "  3.  Tap  [bold]RESET[/bold]\n"
+    "  4.  Release  [bold]FLASH[/bold]\n"
+)
 _FLASH_INSTRUCTIONS = (
     "To bring the ESP8266 into Flash mode:\n\n"
-    "  1.  Press and hold  [bold]RST[/bold]\n"
-    "  2.  Press and hold  [bold]FLASH[/bold]\n"
-    "  3.  Release  [bold]RST[/bold]\n"
-    "  4.  Release  [bold]FLASH[/bold]"
+    + _FLASH_MODE_STEPS
+    + "\n[dim]Power stays on for ~5 min — continue right away.[/dim]"
 )
 _FLASH_AND_RUN_INSTRUCTIONS = (
-    "  1.  Press and hold  [bold]RST[/bold]\n"
-    "  2.  Press and hold  [bold]FLASH[/bold]\n"
-    "  3.  Release  [bold]RST[/bold]\n"
-    "  4.  Release  [bold]FLASH[/bold]\n\n"
-    "[dim]Setup sketch will upload automatically.[/dim]\n\n"
-    "  5.  Press  [bold]RST[/bold]  to reboot\n\n"
+    _FLASH_MODE_STEPS
+    + "\n[dim]Setup sketch will upload automatically (power stays on for ~5 min).[/dim]\n\n"
+    "  5.  Tap  [bold]RESET[/bold]  to start the setup sketch\n\n"
     "[dim]Data will be read automatically.[/dim]"
 )
 _RUN_AFTER_PRODUCTION = (
-    "1.  Disconnect the  [bold]FTDI adapter[/bold]\n"
-    "2.  Remove the  [bold]FLASH jumper[/bold]\n"
-    "3.  Press  [bold]RST[/bold]\n\n"
+    "1.  Disconnect the  [bold]USB-serial adapter[/bold]\n"
+    "2.  Tap  [bold]RESET[/bold]  — the sensor measures, publishes and switches itself off\n\n"
+    "From now on the timer wakes it every 5 minutes;\n"
+    "tap  [bold]WAKE[/bold]  for an immediate measurement.\n\n"
     "The sensor is now ready to deploy."
 )
 
@@ -949,8 +925,8 @@ class RegistryEntryModal(ModalScreen):
             yield Input(value=self._row.get("location", ""), id="re-location", classes="re-input")
             yield Label("MAC address", classes="re-label")
             yield Input(value=self._row.get("mac_address", ""), id="re-mac", classes="re-input")
-            yield Label("DS18B20 address", classes="re-label")
-            yield Input(value=self._row.get("ds18b20_address", ""), id="re-ds18b20", classes="re-input")
+            yield Label("SHT40 serial", classes="re-label")
+            yield Input(value=self._row.get("sensor_serial", ""), id="re-serial", classes="re-input")
             yield Label("", id="re-error")
             yield Button("Save", id="re-save")
             yield Button("Cancel", id="re-cancel")
@@ -991,10 +967,8 @@ class RegistryEntryModal(ModalScreen):
             "room_number":    f"{room_num:03d}",
             "location":       self.query_one("#re-location", Input).value.strip(),
             "mac_address":    self.query_one("#re-mac", Input).value.strip(),
-            "ds18b20_address": self.query_one("#re-ds18b20", Input).value.strip(),
+            "sensor_serial":  self.query_one("#re-serial", Input).value.strip(),
             "ssid":           self._row.get("ssid", ""),
-            "bssid":          self._row.get("bssid", ""),
-            "channel":        self._row.get("channel", ""),
         })
 
 
@@ -1480,7 +1454,7 @@ class LTLProgrammerApp(App):
     def on_mount(self) -> None:
         self.query_one("#ports-table", DataTable).add_columns("Port", "Description", "FQBN")
         reg = self.query_one("#registry-table", DataTable)
-        reg.add_columns("Room", "Location", "MAC", "DS18B20", "Flashed at")
+        reg.add_columns("Room", "Location", "MAC", "SHT40", "Flashed at")
         self._do_refresh()
         self._refresh_registry()
         self.set_interval(2.0, self._do_refresh)
@@ -1554,8 +1528,7 @@ class LTLProgrammerApp(App):
         if not self._csv_path.exists():
             with open(self._csv_path, "w", newline="") as f:
                 csv.DictWriter(f, fieldnames=CSV_FIELDNAMES).writeheader()
-        with open(self._csv_path, newline="") as f:
-            rows = list(csv.DictReader(f))
+        rows = read_csv_rows(self._csv_path)
         display_rows = list(reversed(rows))  # newest first
         self._registry_rows = display_rows
         for row in display_rows:
@@ -1569,7 +1542,7 @@ class LTLProgrammerApp(App):
                 row.get("room_number", ""),
                 row.get("location", ""),
                 row.get("mac_address", ""),
-                row.get("ds18b20_address", ""),
+                row.get("sensor_serial", ""),
                 ts_display,
             )
 
@@ -1879,7 +1852,7 @@ class LTLProgrammerApp(App):
             # ── Upload setup sketch ───────────────────────────────────────────────
             self._log("[yellow]► Uploading setup sketch...[/yellow]")
             if not self._upload(SETUP_SKETCH_DIR, port, fqbn, "Step 1/2 — Writing setup sketch…"):
-                self._log("[red]✗ Upload failed — repeat: RST+FLASH sequence[/red]")
+                self._log("[red]✗ Upload failed — repeat: hold FLASH, tap WAKE, tap RESET, release FLASH[/red]")
                 return
             self._log("[green]✓ Setup sketch uploaded[/green]")
             self._clear_step()
@@ -1915,7 +1888,7 @@ class LTLProgrammerApp(App):
                     instructions=(
                         f"No valid data received at [bold]{baud}[/bold] baud.\n\n"
                         "• Try [bold]74880[/bold] if you see garbled output (ROM bootloader)\n"
-                        "• Power-cycle the ESP, then click Retry\n\n"
+                        "• Tap [bold]WAKE[/bold], then [bold]RESET[/bold] to restart the sketch, then click Retry\n\n"
                         "Adjust the baud rate below, then click Retry."
                     ),
                     button_label="Retry →",
@@ -1930,10 +1903,12 @@ class LTLProgrammerApp(App):
             return
 
         self._log(f"[green]✓ MAC: {setup_data['mac']}[/green]")
-        if setup_data["ds18b20_error"]:
-            self._log("[red]✗ DS18B20 not found — check wiring (GPIO12, 4.7kΩ pull-up)[/red]")
+        if setup_data["sht40_error"] or not setup_data["sht40"]:
+            self._log("[red]✗ SHT40 not found — check the sensor island (U6, SDA GPIO12, SCL GPIO14)[/red]")
             return
-        self._log(f"[green]✓ DS18B20: {setup_data['ds18b20']}[/green]")
+        reading = setup_data["sht40_reading"]
+        self._log(f"[green]✓ SHT40 #{setup_data['sht40']}"
+                  + (f": {reading[0]} °C, {reading[1]} %RH" if reading else "") + "[/green]")
         self._log(f"[green]✓ WiFi networks: {len(setup_data['wifi_networks'])}[/green]")
 
         if setup_data["wifi_ok"]:
@@ -1950,13 +1925,7 @@ class LTLProgrammerApp(App):
         self._log(f"[green]✓ Room: {room_number}[/green]")
 
         # ── Phase 2: build production firmware content ────────────────────────
-        ds18b20_array = format_ds18b20_c_array(setup_data["ds18b20"])
-
-        final_content = substitute_template(
-            SENSOR_SKETCH.read_text(),
-            room_number=room_number,
-            ds18b20_array=ds18b20_array,
-        )
+        final_content = substitute_template(SENSOR_SKETCH.read_text(), room_number=room_number)
 
         with tempfile.TemporaryDirectory() as tmpdir_name:
             tmpdir = Path(tmpdir_name)
@@ -2012,11 +1981,9 @@ class LTLProgrammerApp(App):
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "room_number": f"{room_number:03d}",
             "mac_address": setup_data["mac"] or "",
-            "ds18b20_address": setup_data["ds18b20"] or "",
+            "sensor_serial": setup_data["sht40"] or "",
             "location": location,
             "ssid": read_ssid_from_credentials(cred_path) or "",
-            "bssid": "",
-            "channel": "",
         })
 
         self._clear_step()
