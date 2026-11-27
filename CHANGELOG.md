@@ -2,6 +2,83 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`bridge/ltl_udp_bridge.py`** — UDP → MQTT bridge for the broker host (paho-mqtt 2.x); validates each
+  datagram, publishes `sensor/temp|hum|volt|awake|pinned/<room>`, answers `OK`
+- **`code/LTL_sensor/LTL_sensor.ino`** — GPIO13 timing marker for the oscilloscope (HIGH from WiFi
+  connected until the bridge's OK); awake time and pinning result reported with every measurement
+- **`kicad_5.0/`** — 3D model for the SHT40 (EasyEDA C2909890; KiCad's referenced model doesn't ship),
+  footprint copied into `LTL_V5.pretty`
+- **`kicad_5.0/`** — Board fully routed (bottom layer kept as ground plane with a few short hops, 135 GND
+  stitching vias); battery-divider switch moved next to the LDO, series/pull-up resistors moved to their ESP pins
+- **`kicad_5.0/production/`** — JLCPCB files: Gerber ZIP, BOM and CPL (rotations/positions converted to
+  JLCPCB's footprints by pad matching: U1, U2, U3, Q1–Q3 differ from KiCad)
+- **`case/`** — 3D-printable housing (OpenSCAD source + STL): base with separate sensor chamber, lid with
+  solar panel window and WAKE pin hole, wall plate with hidden screws
+- **`README.md`** — Hardware V5, JLCPCB ordering and housing sections with renders in `images/`
+
+### Changed
+
+- **`code/LTL_sensor/LTL_sensor.ino`** — learns its access point: after a normal connect it stores BSSID +
+  channel in flash (only when they change) and connects to it directly next time; falls back to a normal
+  connect after 1 s
+- **`code/LTL_sensor/LTL_sensor.ino`** — one UDP datagram to the bridge instead of a TCP/MQTT session
+  (PubSubClient no longer needed); the 200 ms flush delay is gone
+
+### Removed
+
+- **`tool/ltl_programmer.py`** — BSSID/channel pinning at flash time (`format_bssid_c_array`, `USE_BSSID`
+  substitution) and the `bssid`/`channel` registry columns (dropped from existing CSV files on read):
+  sensors are flashed at a desk, so the AP strongest there is often not the one in the room
+
+## [5.0.0] — 2026-11-26 — Hardware V5: solar charging, SMD, WAKE button
+
+Version numbers now follow the hardware revision (tool v5.x = board V5).
+
+### Added
+
+- **`kicad_5.0/`** — Hardware revision 5.0 (schematic + PCB; sensor island, ESP supply, solar block and long signal runs routed)
+  - Solar charging with TI BQ25504 (JLCPCB C157471): charges the 18650 to 4.11 V, MPPT at ~79 % of Voc, 65 °C charge cut-off
+  - Solar input J3: vertical PH2.0 (JST-PH compatible) SMD header, LCSC C722761, below the battery (plug from the top, lower than the 18650)
+  - Reverse-polarity protection for the 18650 (Q1, AO3401A)
+  - Battery minus wired directly to GND (J1 switch/charge header removed: no manual charging at 70+ rooms)
+  - Battery voltage sensor: R12 (+3V3→GND load) removed, C14 100 nF filter at the ESP ADC pin added; R13 10k → 100k (Q3 gate pull-up: 42 µA instead of 0.42 mA while awake)
+  - C4 (TPL5111 DONE filter) 10 µF → 100 nF: power-off ~2 ms instead of ~0.22 s after DONE (≈1.2 mAh/day saved)
+  - "Always on" jumper JP1 replaced by a WAKE push button (Wake1, TPL5111 manual power-on)
+  - FLASH / WAKE / RESET buttons in one row on the top edge (left to right); flashing guide on the
+    silkscreen and on the schematic: hold FLASH, tap WAKE, tap RESET, release FLASH, upload
+  - All assembled parts SMD (0603 minimum) with LCSC part numbers; JLCPCB BOM in `kicad_5.0/production/`
+  - Battery holder BT1 (Keystone 1042) hand-soldered, not in the JLCPCB BOM (saves ~$4.86 + $3 per order)
+  - SHT40 temperature + humidity sensor (U6, LCSC C2909890) replaces the DS18B20: on a sensor island milled
+    free with 1 mm slots (3.2 mm bridge) between WAKE and RESET, I2C on GPIO12 (SDA) / GPIO14 (SCL) with
+    10k pull-ups, no copper pour on the island; the I2C header J2 is gone
+  - ESP-12F, AO3400A/AO3401A battery-divider switch, MLCCs instead of electrolytics
+  - Board size and mounting holes unchanged from v4; corners rounded to 3 mm; copper-to-edge 0.5 mm;
+    the long battery slot is now a 20 x 8 mm finger hole; test points TP1–TP8 removed
+  - ESP moved 5.6 mm up (antenna ~7.5 mm from the H3 screw and from the battery); C10 directly at VCC,
+    GND vias at the module; bottom layer kept as an unbroken ground plane (one 2 mm SOLAR_IN hop)
+  - BQ25504 block re-placed per TI layout guidance: C3/C2 at VSTOR–VSS, then C1 at VIN_DC, then L1;
+    MΩ dividers and C13 on short traces in a no-pour area
+  - DELAY and +4V2 to the WAKE button run along the top edge; DONE runs under the battery holder
+  - Schematic on a single A3 page with direct wiring (power symbols only for GND / +3V3 / +4V2)
+  - 3D models for all components (KiCad library, EasyEDA/LCSC STEP files in `libraries/3dmodels/`)
+
+### Changed
+
+- **`code/LTL_sensor/LTL_sensor.ino`** — Battery cut-off raised from ~2.7 V (ADC 560) to ~3.3 V (ADC 690)
+- **`code/LTL_sensor/LTL_sensor.ino`** — SHT40 instead of DS18B20: measurement overlapped with the WiFi
+  connect, CRC-checked, temperature with 0.01 °C resolution; new topic `sensor/hum/<room>` (%RH);
+  the BSSID guard delay drops from 100 ms to 10 ms; no OneWire/DallasTemperature libraries needed
+- **`code/LTL_setup/LTL_setup.ino`** — Reports `SHT40:<serial>|<°C>|<%RH>` (or `SHT40:NOT_FOUND`)
+  instead of the DS18B20 address
+- **`tool/ltl_programmer.py`** — Flash instructions for board V5 (FLASH + WAKE + RESET sequence, ~5 min
+  power window); version 5.0.0
+- **`tool/ltl_programmer.py`** — SHT40 check in the setup step (serial number + first reading in the log);
+  no sensor address is baked into the firmware any more (`format_ds18b20_c_array` removed); registry
+  column `ds18b20_address` renamed to `sensor_serial`, existing `sensors_*.csv` files are migrated on read
+- **`README.md`** — Flash mode section rewritten for board V5
+
 ## [1.2.0] — 2026-03-29 — Credentials UX, Debug Panel & Code Quality
 
 ### Added

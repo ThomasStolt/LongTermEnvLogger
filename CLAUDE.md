@@ -7,6 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 LongTermEnvLogger is a battery-powered WiFi environmental sensor system for long-term temperature monitoring in buildings. It consists of:
 - **ESP8266 firmware** (Arduino/C++) — two sketches: setup discovery and production measurement
 - **Python TUI programmer** (`tool/ltl_programmer.py`) — flashes and configures sensors via Textual
+- **UDP → MQTT bridge** (`bridge/ltl_udp_bridge.py`) — runs on the broker host, publishes the sensors' datagrams
 - **KiCad PCB** — hardware schematic and layout
 
 ## Development Commands
@@ -51,7 +52,7 @@ Board FQBN is set in `tool/arduino_config.py`. Common values: `esp8266:esp8266:g
 
 Programming a sensor is always a two-phase process:
 
-1. **LTL_setup.ino** — runs once; discovers MAC address, DS18B20 sensor address, nearby WiFi networks, and tests credentials. Outputs a structured serial protocol (`MAC:`, `DS18B20:`, `WIFI:`, `WIFI_OK/FAIL`, `SETUP_DONE`).
+1. **LTL_setup.ino** — runs once; reads the MAC address, checks the SHT40 (serial number + one reading), scans nearby WiFi networks, and tests credentials. Outputs a structured serial protocol (`MAC:`, `SHT40:<serial>|<°C>|<%RH>` or `SHT40:NOT_FOUND`, `WIFI:`, `WIFI_OK/FAIL`, `SETUP_DONE`).
 2. **LTL_sensor.ino** — production firmware; pre-configured with all addresses and credentials at compile time. No runtime discovery.
 
 This separation enables firmware optimization: all bus scanning, network scanning, and dynamic configuration is eliminated from the production sketch.
@@ -60,12 +61,12 @@ This separation enables firmware optimization: all bus scanning, network scannin
 
 Every ~5 minutes (triggered by external hardware timer):
 1. Check battery ADC — power off if below threshold to prevent LiIon deep discharge
-2. Start async DS18B20 temperature conversion (9-bit, ~94ms)
-3. Connect WiFi + MQTT (conversion runs in background)
-4. Read temperature (now ready), publish to `sensor/temp/<room>` and `sensor/volt/<room>`
+2. Start an SHT40 high-precision measurement (I2C command 0xFD, max 8.3 ms)
+3. Connect WiFi: learned AP (BSSID + channel from flash, 1 s timeout), else a normal connect, whose AP is then stored (flash written only on change)
+4. Read temperature + humidity (CRC-checked), send one UDP datagram `room;temp;hum;adc;awake_ms;pinned` to the bridge (port 1885), wait up to 100 ms for `OK`, retry once
 5. GPIO15 HIGH → external latch circuit cuts power completely
 
-Key pins: GPIO12 (OneWire/DS18B20), GPIO15 (DONE/power-cut), A0 (battery ADC).
+Key pins: GPIO12/GPIO14 (I2C SDA/SCL to the SHT40 at 0x44), GPIO13 (scope timing marker), GPIO15 (DONE/power-cut), A0 (battery ADC).
 
 Static IP: `192.168.120.<room_number>`. Room number (1–254) also serves as the MQTT topic identifier.
 
@@ -73,14 +74,14 @@ Static IP: `192.168.120.<room_number>`. Room number (1–254) also serves as the
 
 Textual TUI (Catppuccin Mocha theme) with background worker threads:
 
-- **Utility functions** (pure, unit-tested): `parse_serial_output`, `substitute_template`, `format_ds18b20_c_array`, `find_credentials_files`, `load_csv_rooms`, `upsert_csv_row`, `detect_ports`
+- **Utility functions** (pure, unit-tested): `parse_serial_output`, `substitute_template`, `find_credentials_files`, `load_csv_rooms`, `read_csv_rows`, `upsert_csv_row`, `detect_ports`
 - **Parallel compilation**: Compiles firmware in background while user prepares hardware for flashing
 - **Sensor registry**: `tool/sensors.csv` (gitignored) — upserted by room number after each successful flash
 - **Credential files**: `credentials_*.h` pattern (gitignored); `credentials.example.h` is the template in-repo
 
 ### Template Substitution
 
-`substitute_template()` injects room number, DS18B20 address, WiFi SSID/password, and static IP into `LTL_sensor.ino` via regex substitution. The firmware source contains placeholder values that are replaced per-sensor at flash time.
+`substitute_template()` injects the room number into `LTL_sensor.ino` via regex substitution; WiFi and network settings come from the copied `credentials.h`. The firmware source contains placeholder values that are replaced per-sensor at flash time.
 
 ### Testing
 
