@@ -31,6 +31,9 @@
   connect after 1 s
 - **`code/LTL_sensor/LTL_sensor.ino`** — one UDP datagram to the bridge instead of a TCP/MQTT session
   (PubSubClient no longer needed); the 200 ms flush delay is gone
+- **`case/`** — wall plate V2: screw holes for 4 mm countersunk screws (Ø 4.5 mm, 8.6 mm countersink,
+  was Ø 5.5 / 11.2 mm); the housing hangs on four studs instead of two (base has four keyholes). Plate and
+  base STLs re-exported, lid unchanged
 
 ### Removed
 

@@ -99,10 +99,11 @@ Three printed parts, all printed flat without supports (PETG recommended; PLA so
 |---|---|
 | `ltl_v5_base.stl` | Housing. Two ribs go through the board's island slots and wall off a separate sensor chamber with its own vents (in at the bottom, out through the lid) |
 | `ltl_v5_lid.stl` | Lid with a window for the 50 × 50 mm solar panel and a pin hole to press WAKE |
-| `ltl_v5_plate.stl` | Wall plate. The housing hangs on two studs; the wall screws are hidden behind it |
+| `ltl_v5_plate.stl` | Wall plate. The housing hangs on four studs; the wall screws are hidden behind it |
 
 Hardware: 4 × M3×35 countersunk (lid → board → base, they also clamp the board), 1 × M3×12 (locks the housing
-on the plate from below), 2 × 4 or 5 mm screws with wall plugs for the plate (holes 40 mm apart).
+on the plate from below), 2 × 4 mm countersunk wood screws (e.g. 4 × 30) with 6 mm wall plugs for the plate
+(holes 40 mm apart).
 
 Assembly: screw the plate to the wall, put the board into the base, glue the panel into the lid and plug it into
 J3, fit the lid with the four M3×35, hang the housing on the plate and slide it down 6 mm, then fit the M3×12.

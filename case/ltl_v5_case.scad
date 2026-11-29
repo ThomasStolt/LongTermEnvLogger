@@ -11,7 +11,7 @@
 //
 // Hardware: 4x M3x35 countersunk (lid -> board -> base standoffs, self-tapping into 2.5 mm holes)
 //           1x M3x12 (wall plate ledge -> base, locks the housing on the plate)
-//           2x 4 or 5 mm wood screws + wall plugs for the plate
+//           2x 4 mm countersunk wood screws + wall plugs for the plate
 
 PART = "assembly";
 $fn = 48;
@@ -44,9 +44,10 @@ finger = [-3.5, 15.55];                             // finger hole below the 186
 
 // wall plate
 plate_t = 4;
-stud_x = 22; stud_y = 22;                           // final stud position
+studs = [[-22, 22], [22, 22], [-22, -12], [22, -12]];   // final stud positions (4 for a firmer hold)
 key_travel = 6;
 plate_screw_y = 20;
+screw_d = 4.5; screw_head_d = 8.6;                  // 4 mm countersunk wall screws
 lock_z = 4.6;                                       // lock screw axis height
 
 module rrect(w, h, r) { offset(r) square([w - 2 * r, h - 2 * r], center = true); }
@@ -72,7 +73,7 @@ module base() {
         // lock screw pilot hole
         translate([0, -out_h / 2 - 1, lock_z]) rotate([-90, 0, 0]) cylinder(d = 2.5, h = 8);
         // keyholes for the wall plate studs: big hole, slot up to the final stud position
-        for (s = [-1, 1]) translate([s * stud_x, stud_y, -1]) {
+        for (st = studs) translate([st[0], st[1], -1]) {
             translate([0, -key_travel, 0]) cylinder(d = 9.6, h = floor_t + 2);
             hull() for (y = [-key_travel, 0]) translate([0, y, 0]) cylinder(d = 5.4, h = floor_t + 2);
         }
@@ -126,15 +127,16 @@ module plate() {
             // ledge under the housing for the lock screw
             translate([-8, -out_h / 2 - 4.3, -plate_t]) cube([16, 4, plate_t + 9.5]);
             // mushroom studs: neck through the keyhole slot, 45° cap rests on the floor
-            for (s = [-1, 1]) translate([s * stud_x, stud_y, 0]) {
+            for (st = studs) translate([st[0], st[1], 0]) {
                 cylinder(d = 5, h = floor_t + 0.4);
                 translate([0, 0, floor_t + 0.4]) cylinder(d1 = 5, d2 = 9, h = 2);
             }
         }
-        // countersunk holes for 4-5 mm wall screws, flush with the front face
+        // countersunk holes for 4 mm wall screws, flush with the front face
         for (y = [-plate_screw_y, plate_screw_y]) translate([0, y, -plate_t - 1]) {
-            cylinder(d = 5.5, h = plate_t + 2);
-            translate([0, 0, plate_t + 1 - 2.8]) cylinder(d1 = 5.5, d2 = 11.2, h = 2.81);
+            cylinder(d = screw_d, h = plate_t + 2);
+            cs = (screw_head_d - screw_d) / 2;   // 90° countersink depth
+            translate([0, 0, plate_t + 1 - cs]) cylinder(d1 = screw_d, d2 = screw_head_d, h = cs + 0.01);
         }
         // lock screw (M3 from below into the base boss)
         translate([0, -out_h / 2 - 5, lock_z]) rotate([-90, 0, 0]) cylinder(d = 3.4, h = 6);
