@@ -63,7 +63,7 @@ Every ~5 minutes (triggered by external hardware timer):
 1. Check battery ADC — power off if below threshold to prevent LiIon deep discharge
 2. Start an SHT40 high-precision measurement (I2C command 0xFD, max 8.3 ms)
 3. Connect WiFi: learned AP (BSSID + channel from flash, 1 s timeout), else a normal connect, whose AP is then stored (flash written only on change)
-4. Read temperature + humidity (CRC-checked), send one UDP datagram `room;temp;hum;adc;awake_ms;pinned` to the bridge (port 1885), wait up to 100 ms for `OK`, retry once
+4. Read temperature + humidity (CRC-checked), send one UDP datagram `room;temp;hum;adc;awake_ms;pinned;rssi` to the bridge (port 1885), wait up to 100 ms for `OK`, retry once
 5. GPIO15 HIGH → external latch circuit cuts power completely
 
 Key pins: GPIO12/GPIO14 (I2C SDA/SCL to the SHT40 at 0x44), GPIO13 (scope timing marker), GPIO15 (DONE/power-cut), A0 (battery ADC).

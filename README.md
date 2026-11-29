@@ -261,6 +261,7 @@ Sensors don't talk MQTT any more. They send one UDP datagram (port 1885) to the 
 | `sensor/volt/<room>` | battery ADC value (0–1023) |
 | `sensor/awake/<room>` | ms from boot until the datagram was sent |
 | `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect |
+| `sensor/rssi/<room>` | WiFi signal strength in dBm (e.g. −67); below about −80 the link gets unreliable |
 
 The bridge answers `OK`; without it the sensor sends once more and then switches off anyway.
 

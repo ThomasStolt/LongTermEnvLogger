@@ -4,6 +4,12 @@
 
 ### Added
 
+- **`code/LTL_sensor/LTL_sensor.ino`**, **`bridge/ltl_udp_bridge.py`** — WiFi signal strength per room:
+  RSSI (dBm) appended to the datagram and published as `sensor/rssi/<room>`; costs no extra radio
+  traffic. The bridge still accepts datagrams from firmware without it
+
+### Added
+
 - **`bridge/ltl_udp_bridge.py`** — UDP → MQTT bridge for the broker host (paho-mqtt 2.x); validates each
   datagram, publishes `sensor/temp|hum|volt|awake|pinned/<room>`, answers `OK`
 - **`code/LTL_sensor/LTL_sensor.ino`** — GPIO13 timing marker for the oscilloscope (HIGH from WiFi

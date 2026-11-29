@@ -2,9 +2,9 @@
 """UDP -> MQTT bridge for LongTermEnvLogger sensors.
 
 Sensors send one datagram per wake instead of opening a TCP/MQTT session:
-    room;temp;hum;adc;awake_ms;pinned      e.g.  101;21.43;45.2;712;380;1
-temp/hum are empty if the sensor read failed. The bridge publishes
-    sensor/temp/101  sensor/hum/101  sensor/volt/101  sensor/awake/101  sensor/pinned/101
+    room;temp;hum;adc;awake_ms;pinned;rssi      e.g.  101;21.43;45.2;712;380;1;-67
+temp/hum are empty if the sensor read failed; rssi is missing from older firmware. The bridge publishes
+    sensor/temp/101  sensor/hum/101  sensor/volt/101  sensor/awake/101  sensor/pinned/101  sensor/rssi/101
 and answers "OK" so the sensor can cut its power.
 
 Run on the MQTT broker host (the sensors send to mqtt_server from credentials.h):
@@ -20,9 +20,14 @@ UDP_PORT = 1885  # must match udp_port in LTL_sensor.ino
 def parse_datagram(data: bytes) -> list | None:
     """Return [(topic, payload), ...] or None if the datagram is malformed."""
     try:
-        room, temp, hum, adc, awake, pinned = data.decode("ascii").strip().split(";")
+        fields = data.decode("ascii").strip().split(";")
+        if len(fields) == 6:      # firmware before RSSI reporting
+            fields.append("")
+        room, temp, hum, adc, awake, pinned, rssi = fields
         room_i = int(room)
         if not 1 <= room_i <= 254 or not 0 <= int(adc) <= 1023 or pinned not in ("0", "1"):
+            return None
+        if rssi and not -120 <= int(rssi) <= 0:
             return None
         int(awake)
         for v in (temp, hum):
@@ -30,7 +35,7 @@ def parse_datagram(data: bytes) -> list | None:
                 float(v)
     except ValueError:  # also covers wrong field count and non-ASCII bytes
         return None
-    values = {"temp": temp, "hum": hum, "volt": adc, "awake": awake, "pinned": pinned}
+    values = {"temp": temp, "hum": hum, "volt": adc, "awake": awake, "pinned": pinned, "rssi": rssi}
     return [(f"sensor/{k}/{room_i:03d}", v) for k, v in values.items() if v]
 
 

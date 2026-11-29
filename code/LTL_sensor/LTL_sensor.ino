@@ -128,7 +128,8 @@ void loop() {
   // WiFi takes far longer than the measurement; this is only a safety net.
   while (millis() - measureStart < 10) delay(1);
 
-  // Datagram: room;temp;hum;adc;awake_ms;pinned  (temp/hum empty on a sensor bus/CRC error)
+  // Datagram: room;temp;hum;adc;awake_ms;pinned;rssi  (temp/hum empty on a sensor bus/CRC error)
+  // RSSI (dBm) is read from the WiFi stack: no extra radio traffic.
   char tempString[8] = "", humString[8] = "";
   float temperature, humidity;
   if (sht40_read(temperature, humidity)) {
@@ -136,8 +137,8 @@ void loop() {
     dtostrf(humidity, 1, 1, humString);
   }
   char msg[64];
-  snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d",
-           roomNumber, tempString, humString, adcValue, millis(), pinned);
+  snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d;%d",
+           roomNumber, tempString, humString, adcValue, millis(), pinned, (int)WiFi.RSSI());
 
   // Send, wait up to 100 ms for the bridge's "OK", send once more if it didn't come
   IPAddress bridge;
