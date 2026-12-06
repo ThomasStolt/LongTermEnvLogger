@@ -1795,8 +1795,12 @@ class LTLProgrammerApp(App):
             self._flashing = False
 
     def _upload(self, sketch_dir: Path, port: str, fqbn: str, label: str = "Flashing…") -> bool:
-        """Run arduino-cli upload, streaming progress to the progress bar. Returns success."""
+        """Run arduino-cli upload, streaming progress to the progress bar. Returns success.
+        arduino-cli exits with 0 even when esptool aborts (seen on board V5: "Invalid head of packet" after a
+        RESET during the upload), which left a board with damaged firmware and no error. So success means
+        esptool reported the verified hash."""
         self._start_flash_progress(label)
+        verified = False
         proc = subprocess.Popen(
             ["arduino-cli", "upload", "--fqbn", fqbn, "--port", port, str(sketch_dir)],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -1808,10 +1812,11 @@ class LTLProgrammerApp(App):
             elif "Connecting" in line:
                 self._show_progress(0, "Connecting to ESP…")
             elif "Hash of data verified" in line:
+                verified = True
                 self._show_progress(100, "Verifying…")
         proc.wait()
         self._hide_progress()
-        return proc.returncode == 0
+        return proc.returncode == 0 and verified
 
     def _run_workflow(self, port: str, fqbn: str, location: str, cred_path: Path, baud: int) -> None:
         self._log(f"[bold cyan]━━ Flash workflow started ━━[/bold cyan]")
