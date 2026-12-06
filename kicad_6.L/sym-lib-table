@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "keystone_18650") (type "KiCad") (uri "${KIPRJMOD}/libraries/symbols/keystone_18650.kicad_sym") (options "") (descr ""))
+	(lib (name "LTL_V5") (type "KiCad") (uri "${KIPRJMOD}/LTL_V5.kicad_sym") (options "") (descr "LTL V5 project symbols"))
+)
