@@ -32,10 +32,18 @@ IPAddress dns     (dns_a, dns_b, dns_c, dns_d);
 const uint16_t udp_port = 1885;
 
 // Learned access point (BSSID + channel) in flash: connecting to it skips the channel scan.
-// Written only when the AP changes (flash wear), so normally never after the first wake.
-struct ApMemo { uint8_t magic, channel, bssid[6]; };
-const uint8_t AP_MAGIC = 0xA5;
-const unsigned long PINNED_TIMEOUT_MS = 1000;  // pinned connects take ~0.2-0.4 s; then fall back
+// Written only when it changes (flash wear), so normally never after the first wake.
+// weak = 1: this AP was below WEAK_RSSI when it was learned, so a weak pinned connect to it is not
+// rescanned again (otherwise a room with only one, weak AP would scan on every wake).
+struct ApMemo { uint8_t magic, channel, bssid[6], weak; };
+const uint8_t AP_MAGIC = 0xA6;                 // 0xA5 = layout without "weak"; changed so old memos are relearned
+// A pinned connect below this signal strength scans once for a better AP of the same network (the learned AP
+// can be a far one: room 254 stayed four hours at -78 dBm instead of -54 dBm).
+const int WEAK_RSSI = -75;
+// Measured on board V5 (WPA2, -55..-66 dBm): a pinned connect takes 1.07-1.12 s from WiFi.begin().
+// With 1000 ms it timed out every time and fell back to the 4 s normal connect.
+const unsigned long PINNED_TIMEOUT_MS = 2000;
+const unsigned long ACK_TIMEOUT_MS = 1500;     // how long to keep resending while the bridge's OK is missing
 
 // GPIO13 (ESP-12F pad 7, otherwise unused): HIGH from WiFi connected until the bridge answered.
 // Scope timing marker together with the 3.3 V rail (power on/off).
@@ -69,7 +77,8 @@ bool sht40_read(float &t, float &rh) {
 }
 
 // Connect to WiFi: first to the learned AP, else a normal (scanning) connect.
-// Returns 1 = pinned connect worked, 0 = normal connect, -1 = no WiFi (power already cut).
+// Returns 1 = pinned connect worked, 0 = normal connect (pinned failed or no AP learned),
+// 2 = pinned connect was weak, normal connect done to look for a better AP, -1 = no WiFi (power already cut).
 int setup_wifi() {
   WiFi.persistent(false);  // the SDK would otherwise rewrite its flash config when pinning changes
   WiFi.forceSleepWake();
@@ -81,9 +90,13 @@ int setup_wifi() {
   ApMemo ap;
   EEPROM.begin(sizeof(ApMemo));
   EEPROM.get(0, ap);
+  int result = 0;
   if (ap.magic == AP_MAGIC) {
     WiFi.begin(ssid, password, ap.channel, ap.bssid);
-    if (WiFi.waitForConnectResult(PINNED_TIMEOUT_MS) == WL_CONNECTED) return 1;
+    if (WiFi.waitForConnectResult(PINNED_TIMEOUT_MS) == WL_CONNECTED) {
+      if (ap.weak || WiFi.RSSI() >= WEAK_RSSI) return 1;
+      result = 2;  // weak link to an AP that was strong when learned: look for a better one
+    }
     WiFi.disconnect();
   }
   WiFi.begin(ssid, password);
@@ -93,11 +106,14 @@ int setup_wifi() {
   }
   ApMemo now = { AP_MAGIC, (uint8_t)WiFi.channel() };
   memcpy(now.bssid, WiFi.BSSID(), 6);
-  if (memcmp(&now, &ap, sizeof(ApMemo)) != 0) {  // learn the new AP (rare flash write)
+  now.weak = WiFi.RSSI() < WEAK_RSSI;
+  // Flash write only on a change. At most once per normal connect (a few per day), because a weak AP is
+  // stored with weak = 1 and then not rescanned until a normal connect finds it strong again.
+  if (memcmp(&now, &ap, sizeof(ApMemo)) != 0) {
     EEPROM.put(0, now);
     EEPROM.commit();
   }
-  return 0;
+  return result;
 }
 
 void setup() {
@@ -128,31 +144,39 @@ void loop() {
   // WiFi takes far longer than the measurement; this is only a safety net.
   while (millis() - measureStart < 10) delay(1);
 
-  // Datagram: room;temp;hum;adc;awake_ms;pinned;rssi  (temp/hum empty on a sensor bus/CRC error)
-  // RSSI (dBm) is read from the WiFi stack: no extra radio traffic.
+  // Datagram: room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel  (temp/hum empty on a sensor bus/CRC error)
+  // RSSI (dBm), BSSID (12 hex digits) and channel come from the WiFi stack: no extra radio traffic.
   char tempString[8] = "", humString[8] = "";
   float temperature, humidity;
   if (sht40_read(temperature, humidity)) {
     dtostrf(temperature, 1, 2, tempString);
     dtostrf(humidity, 1, 1, humString);
   }
-  char msg[64];
-  snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d;%d",
-           roomNumber, tempString, humString, adcValue, millis(), pinned, (int)WiFi.RSSI());
+  const uint8_t *b = WiFi.BSSID();
+  char apString[16];
+  snprintf(apString, sizeof(apString), "%02X%02X%02X%02X%02X%02X;%d", b[0], b[1], b[2], b[3], b[4], b[5], WiFi.channel());
+  char msg[80];
 
-  // Send, wait up to 100 ms for the bridge's "OK", send once more if it didn't come
+  // Send and resend every 100 ms until the bridge's "OK" arrives, then give up after ACK_TIMEOUT_MS.
+  // Normally the OK is back after 30-50 ms. But right after a pinned connect the access point sometimes
+  // forwards nothing for a while (measured on board V5: 0.83 s, after a 5-minute pause); with only two
+  // attempts those wakes were lost.
+  // awake_ms is written per attempt: the bridge gets the value of the attempt that came through, so
+  // sensor/awake shows for every room how long a wake really takes (compare with the two timeouts above).
   IPAddress bridge;
   bridge.fromString(mqtt_server);
   WiFiUDP udp;
   udp.begin(udp_port);
-  for (int attempt = 0; attempt < 2; attempt++) {
+  unsigned long firstSent = millis();
+  do {
+    snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d;%d;%s",
+             roomNumber, tempString, humString, adcValue, millis(), pinned, (int)WiFi.RSSI(), apString);
     udp.beginPacket(bridge, udp_port);
     udp.write(msg);
     udp.endPacket();
     unsigned long sent = millis();
     while (millis() - sent < 100 && !udp.parsePacket()) delay(1);
-    if (udp.available()) break;
-  }
+  } while (!udp.available() && millis() - firstSent < ACK_TIMEOUT_MS);
   digitalWrite(MARK_PIN, LOW);
 
   // Cut power to the entire circuit
