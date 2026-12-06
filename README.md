@@ -87,6 +87,65 @@ yourself: the battery holder BT1 (Keystone 1042) and the UART socket J4.
 
 ---
 
+## Hardware V6 and V6.S (`kicad_6.0/`, `kicad_6.S/`)
+
+Same circuit and firmware as V5, same outline and mounting holes. What changed:
+
+- **Sensor position (both boards):** the SHT40 island is still on the top edge, but no longer between the
+  buttons: it sits right of the solar charger, and the three buttons form a group to its right, 4 mm away and
+  9.5 mm apart. The board is meant to be mounted turned by 180°, so this edge points down: room air reaches the
+  sensor from below, and the little heat of the electronics rises away from it.
+- **UART socket J4 (both boards):** moved from the top edge to the left edge, upright and 7.5 mm in from the
+  border, so it is easier to reach inside the housing. The pin names are printed next to it.
+- **Silkscreen:** the frames around the circuit sections are gone.
+- **V6.S, the student version:** the parts that are easy to solder by hand are through-hole, so a class can
+  assemble them. Everything else is still fitted by JLCPCB.
+
+| V6 (all SMD) | V6.S (student version) |
+|---|---|
+| ![Board V6](<images/LTL Revision 6.0.png>) | ![Board V6.S](<images/LTL Revision 6.S.png>) |
+
+### V6.S: parts the students solder
+
+| Part | Count | Position on the board | Notes |
+|---|---|---|---|
+| Resistor 10 kΩ, 0.25 W | 8 | resistor field, printed `10K` | R4, R5, R6, R8, R9, R10, R11, R18 |
+| Resistor 1 kΩ, 0.25 W | 2 | resistor field, printed `1K` | R14, R15 |
+| Push button 6 × 6 mm, 4 pins | 3 | top edge: Flash, Wake, Reset | any standard height |
+| Capacitor 100 µF, 10 V or more, radial, 2.5 mm pitch, max. 6.3 mm diameter | 1 | below the resistor field | polarity: long leg into the hole marked `+` |
+| JST-PH socket, 2 pins, straight (B2B-PH-K) | 1 | bottom right, `Solar` | pin 1 (right) = +, as on V5 |
+| Socket strip 1 × 6, 2.54 mm | 1 | left edge (UART) | |
+
+That is 42 solder joints per board. The battery holder BT1 needs a lot of heat and is better done by an adult.
+
+- Holes are 1.0 mm with 2.2 mm pads for resistors and capacitor (0.9 mm for the solar socket, 1.1 mm for the
+  buttons). Tracks of other signals keep extra distance from these pads.
+- There is no copper pour on the top side around the student parts, and ground pins connect to the bottom plane
+  through thin spokes, so a small iron gets them hot.
+- **Protect the sensor:** put a strip of tape over the SHT40 on the top edge while soldering. Flux fumes shift
+  its humidity reading. Do not clean the board with alcohol near it.
+- Suggested order: resistors, solar socket, buttons, UART socket, capacitor (lowest parts first).
+- Testing: program the board as usual. A bad joint normally shows as a board that will not start or flash. One
+  exception: with a bad joint at R5 or R6 (power-off line) the board never switches off and sends measurements
+  continuously instead of every 5 minutes.
+
+### Ordering V6 / V6.S at JLCPCB
+
+| Board | Folder | Gerbers | Assembly by JLCPCB |
+|---|---|---|---|
+| V6 | `kicad_6.0/production/` | `LTL_V6_Gerbers_JLCPCB.zip` | 27 lines, 50 parts (as V5) |
+| V6.S | `kicad_6.S/production/` | `LTL_V6S_Gerbers_JLCPCB.zip` | 21 lines, 35 parts; the student parts are not in the list |
+
+Same order settings as V5. Neither board has been manufactured yet.
+
+**Housing:** the V5 housing in `case/` does not fit V6 or V6.S (sensor, buttons and UART socket are in new
+places). A new housing will be designed around these boards.
+
+**LoRa:** `kicad_6.L/` holds a draft of a LoRaWAN version (V6.L, RAK3172 module). It is on hold until V6 and V6.S
+have been tested.
+
+---
+
 ## Housing (`case/`)
 
 ![Housing exploded](<images/LTL V5 Case - exploded.png>)
@@ -245,7 +304,7 @@ compared to the original firmware:
 |---|---|
 | SHT40 measurement (8.3 ms) overlapped with WiFi connect | ~750ms |
 | Fixed I2C sensor address (no bus scan) | ~10–30ms |
-| Learned access point: after its first normal connect the sensor stores BSSID + channel in flash and connects to it directly (no channel scan); if that fails within 1 s it falls back to a normal connect and re-learns | ~0.5–1.5 s (estimate) |
+| Learned access point: after its first normal connect the sensor stores BSSID + channel in flash and connects to it directly (no channel scan); if that fails within 2 s it falls back to a normal connect and re-learns | ~2.7 s (measured on board V5: about 1.3 s awake instead of 4.0 s) |
 | One UDP datagram to the bridge instead of a TCP + MQTT session and the 200 ms flush delay | ~0.2–0.4 s (estimate) |
 
 The estimates are not measured yet. Every sensor reports its real awake time, see below.
@@ -260,11 +319,13 @@ Sensors don't talk MQTT any more. They send one UDP datagram (port 1885) to the 
 | `sensor/temp/<room>` | °C, 2 decimals (missing if the SHT40 read failed) |
 | `sensor/hum/<room>` | %RH, 1 decimal (missing if the SHT40 read failed) |
 | `sensor/volt/<room>` | battery ADC value (0–1023) |
-| `sensor/awake/<room>` | ms from boot until the datagram was sent |
-| `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect |
+| `sensor/awake/<room>` | ms from boot until the datagram that got through was sent (about 1.3 s with the learned access point; more if the network was slow to pass data) |
+| `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect, 2 = learned AP was below −75 dBm, so the sensor connected normally to look for a better one (once per weak AP) |
 | `sensor/rssi/<room>` | WiFi signal strength in dBm (e.g. −67); below about −80 the link gets unreliable |
+| `sensor/bssid/<room>` | access point the sensor is connected to (e.g. `F0:9F:C2:A1:B2:C3`) |
+| `sensor/channel/<room>` | its WiFi channel (1–14) |
 
-The bridge answers `OK`; without it the sensor sends once more and then switches off anyway.
+The bridge answers `OK`; until it arrives the sensor resends every 100 ms, for up to 1.5 s, and then switches off anyway.
 
 ```bash
 pip install paho-mqtt
@@ -276,11 +337,17 @@ To run it permanently, e.g. as a systemd service:
 
 ```ini
 [Service]
-ExecStart=/usr/bin/python3 /opt/ltl/ltl_udp_bridge.py
+EnvironmentFile=/etc/ltl/bridge.env
+ExecStart=/usr/bin/python3 /opt/ltl/ltl_udp_bridge.py --influx-url http://localhost:8086 --influx-org ORG --influx-bucket ltl
 Restart=always
 [Install]
 WantedBy=multi-user.target
 ```
+
+With `--influx-url` the bridge also writes each datagram to InfluxDB 2 as one point of the measurement
+`ltl` (tag `room`, fields `temp`, `hum`, `volt`, `awake`, `pinned`, `rssi`, `bssid` (text), `channel`). The write token comes from
+`INFLUX_TOKEN` (here: `/etc/ltl/bridge.env`, readable by root only). Leave the three options out to
+publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x and Python 3.9+.
 
 ### Measuring the Wake Time
 

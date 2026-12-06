@@ -4,9 +4,47 @@
 
 ### Added
 
+- **`kicad_6.0/`** — board V6: V5 rearranged for mounting with the top edge pointing down. The SHT40 island sits
+  right of the solar charger instead of between the buttons, the buttons form an evenly spaced group next to it,
+  the UART socket moved to the left edge, the section frames on the silkscreen are gone. Routed fresh (26 signal
+  vias, as V5), JLCPCB files in `production/`
+- **`kicad_6.S/`** — board V6.S, student version of V6: ten resistors (8 × 10 kΩ, 2 × 1 kΩ), the three buttons,
+  the 100 µF capacitor and the solar socket are through-hole with enlarged holes and pads; JLCPCB files without
+  those parts
+- **`kicad_6.L/`** — draft of a LoRaWAN version (RAK3172), on hold
+- **`README.md`** — V6 / V6.S section with the students' parts list and assembly notes
 - **`code/LTL_sensor/LTL_sensor.ino`**, **`bridge/ltl_udp_bridge.py`** — WiFi signal strength per room:
   RSSI (dBm) appended to the datagram and published as `sensor/rssi/<room>`; costs no extra radio
   traffic. The bridge still accepts datagrams from firmware without it
+- **`code/LTL_sensor/LTL_sensor.ino`**, **`bridge/ltl_udp_bridge.py`** — access point per room: BSSID and
+  channel appended to the datagram, published as `sensor/bssid/<room>` and `sensor/channel/<room>`, written to
+  InfluxDB as `bssid` (text) and `channel`. Older datagrams are still accepted
+- **`code/LTL_sensor/LTL_sensor.ino`** — a quick reconnect below −75 dBm triggers one normal connect to find a
+  better access point (`pinned` = 2). A learned AP that is weak anyway is flagged in the flash memo and not
+  rescanned again, so the flash is written at most once per normal connect. The memo layout changed
+  (`AP_MAGIC` 0xA6): the first wake after flashing relearns the access point
+- **`bridge/ltl_udp_bridge.py`** — optional InfluxDB 2 output (`--influx-url`, `--influx-org`,
+  `--influx-bucket`, token in `INFLUX_TOKEN`): one point per datagram in the measurement `ltl`, written after
+  the `OK` so a slow database never keeps a sensor awake
+
+### Fixed
+
+- **`bridge/ltl_udp_bridge.py`** — starts on Raspberry Pi OS bullseye (Python 3.9, paho-mqtt 1.6)
+- **`tool/ltl_programmer.py`** — an aborted upload was reported as success (arduino-cli exits with 0 when
+  esptool fails), leaving a board with damaged firmware that crash-loops with the blue LED on. The tool now
+  requires esptool's verified hash
+- **`code/LTL_sensor/LTL_sensor.ino`** — the connect to the learned access point never succeeded: it takes about
+  1.1 s on real hardware and timed out after 1.0 s, so every wake fell back to the normal connect (5 s awake).
+  Timeout raised to 2 s; measured on the first V5 board: about 1.3 s awake
+- **`code/LTL_sensor/LTL_sensor.ino`** — lost measurements after a fast connect: on some wakes the access point
+  forwards nothing for up to 0.8 s after associating, and the sensor switched off after two 100 ms attempts.
+  It now resends every 100 ms until the bridge's `OK` arrives (limit 1.5 s)
+
+### Changed
+
+- **`code/LTL_sensor/LTL_sensor.ino`** — `awake_ms` is the time of the attempt that reached the bridge, so
+  `sensor/awake/<room>` shows per room how close a site's WiFi comes to the two timeouts (2 s connect, 1.5 s
+  acknowledge). Compiled, not yet flashed to a board
 
 ### Added
 
