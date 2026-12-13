@@ -38,3 +38,8 @@ def test_line_protocol_for_influxdb():
     assert line_protocol(parse_datagram(b"7;;;690;1200;0")) == "ltl,room=007 volt=690i,awake=1200i,pinned=0i"
     assert line_protocol(parse_datagram(b"101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6")) == \
         'ltl,room=101 temp=21.43,hum=45.2,volt=712i,awake=380i,pinned=1i,rssi=-67i,bssid="F0:9F:C2:A1:B2:C3",channel=6i'
+
+
+def test_pinned_ip_repaired_accepted():
+    assert ("sensor/pinned/101", "11") in parse_datagram(b"101;21.43;45.2;712;380;11;-67;F09FC2A1B2C3;6")
+    assert parse_datagram(b"101;21.43;45.2;712;380;3;-67;F09FC2A1B2C3;6") is None

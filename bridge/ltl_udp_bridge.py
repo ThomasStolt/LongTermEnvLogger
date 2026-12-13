@@ -5,6 +5,7 @@ Sensors send one datagram per wake instead of opening a TCP/MQTT session:
     room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel   e.g.  101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6
 temp/hum are empty if the sensor read failed; older firmware leaves out bssid;channel (and rssi).
 pinned: 1 = quick reconnect to the learned AP, 0 = full connect, 2 = quick reconnect was weak, rescanned.
++10 (10, 11, 12): the static IP was missing after connecting and had to be set again.
 The bridge publishes
     sensor/temp/101  sensor/hum/101  sensor/volt/101  sensor/awake/101  sensor/pinned/101  sensor/rssi/101
     sensor/bssid/101 (as F0:9F:C2:A1:B2:C3)  sensor/channel/101
@@ -37,7 +38,7 @@ def parse_datagram(data: bytes) -> list | None:
             fields += [""] * (9 - len(fields))
         room, temp, hum, adc, awake, pinned, rssi, bssid, channel = fields
         room_i = int(room)
-        if not 1 <= room_i <= 254 or not 0 <= int(adc) <= 1023 or pinned not in ("0", "1", "2"):
+        if not 1 <= room_i <= 254 or not 0 <= int(adc) <= 1023 or pinned not in ("0", "1", "2", "10", "11", "12"):
             return None
         if rssi and not -120 <= int(rssi) <= 0:
             return None

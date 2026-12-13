@@ -81,7 +81,9 @@ bool sht40_read(float &t, float &rh) {
 // 2 = pinned connect was weak, normal connect done to look for a better AP, -1 = no WiFi (power already cut).
 int setup_wifi() {
   WiFi.persistent(false);  // the SDK would otherwise rewrite its flash config when pinning changes
-  WiFi.forceSleepWake();
+  // No forceSleepBegin/forceSleepWake around the measurement any more (2026-12-11): it saved only a few ms
+  // of radio current and is the suspected reason why the static IP was sometimes not in effect (see loop()).
+  WiFi.mode(WIFI_STA);
   char hostname[11];
   sprintf(hostname, "sensor_%03d", roomNumber);
   WiFi.hostname(hostname);
@@ -117,7 +119,6 @@ int setup_wifi() {
 }
 
 void setup() {
-  WiFi.forceSleepBegin();
   Wire.begin(SDA_PIN, SCL_PIN);
   pinMode(DONE, OUTPUT);
   pinMode(MARK_PIN, OUTPUT);
@@ -139,6 +140,13 @@ void loop() {
 
   int pinned = setup_wifi();
   if (pinned < 0) return;
+  // School (Meraki), 2026-12-11: most wakes connected but had no usable IP (the sensor's only frame was
+  // "ARP who-has 6.129.81.137 tell 0.0.0.0", no DHCP) and nothing was sent; at home about 1 % of wakes were lost.
+  // Set the static IP again if the stack does not use it; pinned + 10 in the datagram reports that it was needed.
+  if (WiFi.localIP() != staticIP) {
+    WiFi.config(staticIP, gateway, subnet, dns);
+    pinned += 10;
+  }
   digitalWrite(MARK_PIN, HIGH);
 
   // WiFi takes far longer than the measurement; this is only a safety net.
