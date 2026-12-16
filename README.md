@@ -43,9 +43,12 @@ If you think about it in detail, this project is not quite as trivial as it firs
 
 ## Overview
 
-First a short diagram for an overview:
+![System architecture: sensors send one UDP datagram over WiFi to the bridge, which answers OK and writes to InfluxDB; Grafana shows the data](images/architecture.svg)
 
-![alt text](<https://github.com/ThomasStolt/LongTermEnvLogger/blob/master/images/PrincipleArchitecture.png>)
+Every sensor wakes about every 5 minutes, measures and sends one UDP datagram (port 1885) to
+`bridge/ltl_udp_bridge.py`. The bridge answers `OK`, so the sensor cuts its own power after about 1.3 s, and
+writes the measurement to InfluxDB, where Grafana shows it. MQTT is drawn dashed because it is meant to become
+optional; today the bridge still needs a reachable broker before it sends the `OK`.
 
 ---
 
