@@ -43,12 +43,13 @@ If you think about it in detail, this project is not quite as trivial as it firs
 
 ## Overview
 
-![System architecture: sensors send one UDP datagram over WiFi to the bridge, which answers OK and writes to InfluxDB; Grafana shows the data](images/architecture.svg)
+![School deployment: sensors send one UDP datagram over WiFi to the LTL bridge, which answers OK and writes to InfluxDB; Grafana shows the data](images/architecture.svg)
 
-Every sensor wakes about every 5 minutes, measures and sends one UDP datagram (port 1885) to
-`bridge/ltl_udp_bridge.py`. The bridge answers `OK`, so the sensor cuts its own power after about 1.3 s, and
-writes the measurement to InfluxDB, where Grafana shows it. MQTT is drawn dashed because it is meant to become
-optional; today the bridge still needs a reachable broker before it sends the `OK`.
+This is the planned deployment at the school. Every sensor wakes about every 5 minutes, measures and sends one
+UDP datagram (port 1885) to the bridge. The bridge answers `OK` at once, so the sensor cuts its own power after
+about 1.3 s, and writes the measurement to InfluxDB, where Grafana shows it. There is no MQTT broker in this
+setup. The bridge shown is the planned Go version; until it exists, `bridge/ltl_udp_bridge.py` does the job and
+still needs an MQTT broker before it sends the `OK`.
 
 ---
 
