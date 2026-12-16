@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 806" width="1200" height="806" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
   <title>LongTermEnvLogger architecture: blueprint</title>
   <defs>
     <pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1d3a5c" stroke-width="1"/></pattern>
@@ -22,12 +22,21 @@
     .draw { stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw 5s ease-in-out infinite; }
     @keyframes draw { 0% { stroke-dashoffset: 520; } 60%, 100% { stroke-dashoffset: 0; } }
   </style>
-  <rect width="1200" height="600" fill="#0b1e33"/>
-  <rect width="1200" height="600" fill="url(#g)"/>
-  <rect width="1200" height="600" fill="url(#G)"/>
+  <rect width="1200" height="806" fill="#0b1e33"/>
+  <rect width="1200" height="806" fill="url(#g)"/>
+  <rect width="1200" height="806" fill="url(#G)"/>
 
-  <text x="40" y="48" class="h">LONG TERM ENVIRONMENT LOGGER · SCHOOL DEPLOYMENT</text>
-  <text x="40" y="70" class="s">DWG LTL-ARCH-01 · board V6 · all sensors wake every ~5 min, awake ~1.3 s, 35 nA asleep</text>
+  <text x="40" y="40" class="h">LONG TERM ENVIRONMENT LOGGER · SCHOOL DEPLOYMENT</text>
+  <g>
+    <rect x="40" y="52" width="570" height="36" fill="#0f2a47" fill-opacity=".6" stroke="#7fd1ff" stroke-width="1.2"/>
+    <path d="M40 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="46" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DWG NO.</text><text x="46" y="81" font-size="12.5" fill="#cfe9ff">LTL-ARCH-01</text>
+    <path d="M152 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="158" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">BOARD</text><text x="158" y="81" font-size="12.5" fill="#cfe9ff">V6</text>
+    <path d="M214 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="220" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">WAKE INTERVAL</text><text x="220" y="81" font-size="12.5" fill="#cfe9ff">~5 min</text>
+    <path d="M318 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="324" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">AWAKE</text><text x="324" y="81" font-size="12.5" fill="#cfe9ff">~1.3 s</text>
+    <path d="M390 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="396" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">ASLEEP</text><text x="396" y="81" font-size="12.5" fill="#cfe9ff">35 nA</text>
+    <path d="M462 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="468" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DATE</text><text x="468" y="81" font-size="12.5" fill="#cfe9ff">2026-12-16</text>
+    <path d="M558 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="564" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">SHEET</text><text x="564" y="81" font-size="12.5" fill="#cfe9ff">1/1</text>
+  </g>
 
   <!-- sensors -->
   <g transform="translate(40,110)">
@@ -92,10 +101,65 @@
   </g>
 
   <!-- title block -->
-  <g transform="translate(620,500)">
+  <g transform="translate(620,372)">
     <rect width="540" height="70" fill="none" stroke="#7fd1ff" stroke-width="1.2"/>
     <path d="M0 35 H540 M130 0 V70" stroke="#7fd1ff" stroke-width="1"/>
     <text x="10" y="22" class="s">Datagram</text><text x="10" y="58" class="s">Sleep current</text>
     <text x="142" y="22" class="t" style="font-size:12px">room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel</text><text x="142" y="58" class="t" style="font-size:12px">35 nA (TPL5111)</text>
+  </g>
+
+  <g>
+      <!-- one wake of one sensor: not to scale -->
+    <text x="40" y="476" class="s" style="letter-spacing:.06em">ONE WAKE OF ONE SENSOR · NOT TO SCALE</text>
+    <rect x="40.0" y="488" width="300.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.2679"/></rect>
+    <text x="50.0" y="509" class="t" style="font-size:12.5px">Asleep · power cut · 35 nA</text>
+    <text x="50.0" y="540" class="s" style="font-size:11px">TPL5111 timer wakes the board</text>
+    <rect x="340.0" y="488" width="170.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.2679;0.4196"/></rect>
+    <text x="350.0" y="509" class="t" style="font-size:12.5px">Boot · battery check</text>
+    <text x="350.0" y="540" class="s" style="font-size:11px">low battery → stays off</text>
+    <rect x="510.0" y="488" width="250.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.4196;0.6429"/></rect>
+    <text x="520.0" y="509" class="t" style="font-size:12.5px">WiFi + SHT40 in parallel</text>
+    <text x="520.0" y="540" class="s" style="font-size:11px">learned access point, ~1.1 s</text>
+    <rect x="760.0" y="488" width="200.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.6429;0.8214"/></rect>
+    <text x="770.0" y="509" class="t" style="font-size:12.5px">UDP → OK</text>
+    <text x="770.0" y="540" class="s" style="font-size:11px">resend every 100 ms, ≤ 1.5 s</text>
+    <rect x="960.0" y="488" width="200.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.8214"/></rect>
+    <text x="970.0" y="509" class="t" style="font-size:12.5px">DONE → power off</text>
+    <text x="970.0" y="540" class="s" style="font-size:11px">GPIO15 cuts the regulator</text>
+    <rect x="38.5" y="482" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="1120.0 0" dur="8s" repeatCount="indefinite"/></rect>
+      <!-- one wake of one sensor: to scale -->
+    <text x="40" y="588" class="s" style="letter-spacing:.06em">TO SCALE · ONE CYCLE ≈ 301 S</text>
+    <rect x="40.0" y="600" width="1115.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.9957"/></rect>
+    <text x="50.0" y="621" class="t" style="font-size:12.5px">Asleep · power cut · 35 nA · ≈ 300 s</text>
+    <rect x="1155.2" y="600" width="4.8" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.9957"/></rect>
+    <rect x="38.5" y="594" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="1120.0 0" dur="12s" repeatCount="indefinite"/></rect>
+    <circle cx="1157.6" cy="617" r="15" fill="none" stroke="#ffffff" stroke-width="1.2"/>
+    <text x="1127.6" y="592" class="h" style="font-size:13px" text-anchor="end">A</text>
+    <path d="M1140.6 597 L1146.6 606" stroke="#ffffff" stroke-width="1"/>
+    <circle cx="1157.6" cy="634" r="2.6" fill="#7fd1ff"/>
+    <path d="M1157.6 634 L900.0 664" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="900.0" y="653" width="250.0" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="907.0" y="668" class="t" style="font-size:11.5px">Awake ≈ 1.3 s (0.4 %) → Detail A</text>
+      <!-- detail A -->
+    <rect x="28" y="690" width="784" height="104" fill="none" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="8 4 2 4"/>
+    <text x="40" y="704" class="s" style="letter-spacing:.06em">DETAIL A · AWAKE PHASE ≈ 1.3 S · SCALE ≈ 230 : 1 (TYPICAL VALUES)</text>
+    <rect x="40.0" y="716" width="70.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.0923"/></rect>
+    <rect x="110.2" y="716" width="643.1" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.0923;0.9385"/></rect>
+    <text x="120.2" y="737" class="t" style="font-size:12.5px">WiFi connect + SHT40 · ≈ 1.10 s</text>
+    <rect x="753.2" y="716" width="29.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.9385;0.9769"/></rect>
+    <rect x="782.5" y="716" width="17.5" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.9769"/></rect>
+    <rect x="38.5" y="710" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="760.0 0" dur="4s" repeatCount="indefinite"/></rect>
+    <circle cx="75.1" cy="750" r="2.6" fill="#7fd1ff"/>
+    <path d="M75.1 750 L80.0 768" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="80.0" y="757" width="208.3" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="87.0" y="772" class="t" style="font-size:11.5px">Boot · battery check ≈ 0.12 s</text>
+    <circle cx="767.8" cy="750" r="2.6" fill="#7fd1ff"/>
+    <path d="M767.8 750 L727.8 768" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="599.9" y="757" width="127.9" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="606.9" y="772" class="t" style="font-size:11.5px">UDP → OK ≈ 0.05 s</text>
+    <circle cx="791.2" cy="716" r="2.6" fill="#7fd1ff"/>
+    <path d="M791.2 716 L831.2 700" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="831.2" y="689" width="181.5" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="838.2" y="704" class="t" style="font-size:11.5px">DONE → power off ≈ 0.03 s</text>
   </g>
 </svg>
