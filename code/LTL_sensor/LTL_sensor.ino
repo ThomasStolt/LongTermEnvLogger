@@ -3,6 +3,12 @@
 #include <EEPROM.h>
 #include <Wire.h>
 #include "credentials.h"
+#if __has_include("fw_version.h")
+#include "fw_version.h"   // written by the build (gitignored), e.g. #define FW_VERSION "5.0.0+12db532"
+#endif
+#ifndef FW_VERSION
+#define FW_VERSION "0.0.0+dev"
+#endif
 
 static_assert(net_mask >= 1 && net_mask <= 30,
     "net_mask in credentials.h must be between 1 and 30 (e.g. 24 for /24)");
@@ -27,8 +33,8 @@ IPAddress subnet  ((_subnet_bits>>24)&0xFF, (_subnet_bits>>16)&0xFF,
                    (_subnet_bits>>8)&0xFF,   _subnet_bits&0xFF);
 IPAddress dns     (dns_a, dns_b, dns_c, dns_d);
 
-// Readings go as one UDP datagram to ltl_udp_bridge.py on the MQTT broker host (mqtt_server),
-// which publishes them to MQTT and answers "OK". No TCP/MQTT handshakes on the sensor.
+// Readings go as one UDP datagram to the bridge (ltl-bridge) on the host named mqtt_server,
+// which answers exactly "OK" (or "UPD" once OTA exists; treated like OK until then).
 const uint16_t udp_port = 1885;
 
 // Learned access point (BSSID + channel) in flash: connecting to it skips the channel scan.
@@ -152,7 +158,7 @@ void loop() {
   // WiFi takes far longer than the measurement; this is only a safety net.
   while (millis() - measureStart < 10) delay(1);
 
-  // Datagram: room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel  (temp/hum empty on a sensor bus/CRC error)
+  // Datagram: room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw  (temp/hum empty on a sensor bus/CRC error)
   // RSSI (dBm), BSSID (12 hex digits) and channel come from the WiFi stack: no extra radio traffic.
   char tempString[8] = "", humString[8] = "";
   float temperature, humidity;
@@ -163,7 +169,7 @@ void loop() {
   const uint8_t *b = WiFi.BSSID();
   char apString[16];
   snprintf(apString, sizeof(apString), "%02X%02X%02X%02X%02X%02X;%d", b[0], b[1], b[2], b[3], b[4], b[5], WiFi.channel());
-  char msg[80];
+  char msg[112];
 
   // Send and resend every 100 ms until the bridge's "OK" arrives, then give up after ACK_TIMEOUT_MS.
   // Normally the OK is back after 30-50 ms. But right after a pinned connect the access point sometimes
@@ -176,15 +182,25 @@ void loop() {
   WiFiUDP udp;
   udp.begin(udp_port);
   unsigned long firstSent = millis();
+  bool acked = false;
   do {
-    snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d;%d;%s",
-             roomNumber, tempString, humString, adcValue, millis(), pinned, (int)WiFi.RSSI(), apString);
+    snprintf(msg, sizeof(msg), "%d;%s;%s;%d;%lu;%d;%d;%s;%s",
+             roomNumber, tempString, humString, adcValue, millis(), pinned, (int)WiFi.RSSI(), apString, FW_VERSION);
     udp.beginPacket(bridge, udp_port);
     udp.write(msg);
     udp.endPacket();
     unsigned long sent = millis();
-    while (millis() - sent < 100 && !udp.parsePacket()) delay(1);
-  } while (!udp.available() && millis() - firstSent < ACK_TIMEOUT_MS);
+    while (millis() - sent < 100 && !acked) {
+      if (udp.parsePacket()) {   // only the exact replies count; any other packet is ignored
+        char reply[4] = "";
+        int n = udp.read(reply, sizeof(reply) - 1);
+        reply[n > 0 ? n : 0] = 0;
+        acked = !strcmp(reply, "OK") || !strcmp(reply, "UPD");
+      } else {
+        delay(1);
+      }
+    }
+  } while (!acked && millis() - firstSent < ACK_TIMEOUT_MS);
   digitalWrite(MARK_PIN, LOW);
 
   // Cut power to the entire circuit
