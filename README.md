@@ -373,6 +373,16 @@ sudo systemctl disable --now ltl-udp-bridge
 sudo systemctl enable --now ltl-bridge
 ```
 
+Rollback to the Python bridge:
+
+```bash
+sudo systemctl disable --now ltl-bridge
+sudo systemctl enable --now ltl-udp-bridge
+```
+
+The Python bridge rejects the 10-field datagrams, so a rollback also needs every sensor on the 10-field firmware
+(at least canary 253) reflashed with the old 9-field firmware; until then those sensors get no reply and their data is lost.
+
 ### Measuring the Wake Time
 
 - **Software, all sensors, always:** the InfluxDB field `awake` (measurement `ltl`, tag `room`). It starts at the
