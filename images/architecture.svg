@@ -27,7 +27,7 @@
   <rect width="1200" height="600" fill="url(#G)"/>
 
   <text x="40" y="48" class="h">LONG TERM ENVIRONMENT LOGGER · SCHOOL DEPLOYMENT</text>
-  <text x="40" y="70" class="s">DWG LTL-ARCH-01 · rev 5 · all sensors wake every ~5 min, awake ~1.3 s, 35 nA asleep</text>
+  <text x="40" y="70" class="s">DWG LTL-ARCH-01 · board V6 · all sensors wake every ~5 min, awake ~1.3 s, 35 nA asleep</text>
 
   <!-- sensors -->
   <g transform="translate(40,110)">
