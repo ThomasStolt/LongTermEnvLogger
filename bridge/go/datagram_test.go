@@ -38,6 +38,10 @@ func TestMalformedDatagramsRejected(t *testing.T) {
 		"10000;21.4;45.2;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",               // room > 9999
 		"101;x;45.2;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",                    // temp not a number
 		"101;NaN;45.2;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",                  // InfluxDB cannot store NaN
+		"101;0x1p-2;45.2;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",               // hex float temp: InfluxDB answers 400
+		"101;21.4;0x1_0p0;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",              // hex float hum
+		"101;21.4;4x;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",                   // bad hum
+		"101;Inf;45.2;712;380;1;-67;F09FC2A1B2C3;6;5.1.0",                  // Inf
 		"101;21.4;45.2;2000;380;1;-67;F09FC2A1B2C3;6;5.1.0",                // adc > 1023
 		"101;21.4;45.2;712;380;3;-67;F09FC2A1B2C3;6;5.1.0",                 // pinned 3
 		"101;21.4;45.2;712;380;1;9;F09FC2A1B2C3;6;5.1.0",                   // rssi > 0

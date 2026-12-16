@@ -4,7 +4,6 @@ package main
 
 import (
 	"fmt"
-	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -24,6 +23,8 @@ type Reading struct {
 	Channel int
 	FW      string
 }
+
+var numRe = regexp.MustCompile(`^-?[0-9]+(\.[0-9]+)?$`)
 
 var fwRe = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,20}$`)
 
@@ -55,7 +56,7 @@ func ParseDatagram(b []byte) (Reading, error) {
 		if v == "" {
 			continue
 		}
-		if x, e := strconv.ParseFloat(v, 64); e != nil || math.IsNaN(x) || math.IsInf(x, 0) {
+		if !numRe.MatchString(v) { // plain decimals only: no NaN, Inf, hex floats, exponents
 			return Reading{}, fmt.Errorf("bad number %q", v)
 		}
 	}
