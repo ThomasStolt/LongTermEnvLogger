@@ -92,9 +92,9 @@
   </g>
 
   <!-- title block -->
-  <g transform="translate(570,500)">
-    <rect width="590" height="70" fill="none" stroke="#7fd1ff" stroke-width="1.2"/>
-    <path d="M0 35 H590 M130 0 V70" stroke="#7fd1ff" stroke-width="1"/>
+  <g transform="translate(620,500)">
+    <rect width="540" height="70" fill="none" stroke="#7fd1ff" stroke-width="1.2"/>
+    <path d="M0 35 H540 M130 0 V70" stroke="#7fd1ff" stroke-width="1"/>
     <text x="10" y="22" class="s">Datagram</text><text x="10" y="58" class="s">Sleep current</text>
     <text x="142" y="22" class="t" style="font-size:12px">room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel</text><text x="142" y="58" class="t" style="font-size:12px">35 nA (TPL5111)</text>
   </g>
