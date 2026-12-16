@@ -341,21 +341,43 @@ Install on the bridge host (once; `HOST` = e.g. `pi@raspi-053`):
 ```bash
 scp bridge/go/ltl-bridge-arm64 HOST:/tmp/ltl-bridge
 scp bridge/go/ltl-bridge.service HOST:/tmp/
-ssh HOST 'sudo useradd --system --no-create-home --shell /usr/sbin/nologin ltl 2>/dev/null
+ssh HOST 'id ltl >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin ltl
   sudo install -d -o ltl -g ltl /opt/ltl/fw /var/lib/ltl
   sudo install -m 755 /tmp/ltl-bridge /opt/ltl/ltl-bridge
   sudo install -m 644 /tmp/ltl-bridge.service /etc/systemd/system/ltl-bridge.service
   sudo systemctl daemon-reload'
 ```
 
-`/etc/ltl/bridge.env` (mode 600, owner root) holds `INFLUX_TOKEN`, `INFLUX_ORG`, `INFLUX_BUCKET` and
-`LTL_ADMIN_TOKEN` (create with `openssl rand -hex 24`). Copy `code/LTL_sensor/public.key` to
-`/opt/ltl/fw/public.key` to enable updates; without it the bridge only forwards data.
+Create `/etc/ltl/bridge.env` on the host (placeholders below; use the real values, never commit them).
+`INFLUX_ORG` is required, the unit passes it to `-influx-org`:
+
+```bash
+sudo install -d /etc/ltl
+sudo install -m 600 -o root -g root /dev/null /etc/ltl/bridge.env
+sudo tee /etc/ltl/bridge.env >/dev/null <<'EOT'
+INFLUX_TOKEN=<influxdb write token>
+INFLUX_ORG=<influxdb org>
+INFLUX_BUCKET=ltl
+LTL_ADMIN_TOKEN=<output of: openssl rand -hex 24>
+EOT
+```
+
+Copy `code/LTL_sensor/public.key` to `/opt/ltl/fw/public.key` to enable updates (it only has to be readable by
+`ltl`, e.g. mode 644); without it the bridge only forwards data.
+
+Cut-over from the Python bridge: `ltl-udp-bridge.service` holds UDP 1885 and keeps running until the cut-over. The
+sensors must already run the 10-field firmware first, because the Go bridge rejects the old 9-field datagrams. Then:
+
+```bash
+sudo systemctl disable --now ltl-udp-bridge
+sudo systemctl enable --now ltl-bridge
+```
 
 ### Measuring the Wake Time
 
-- **Software, all sensors, always:** `sensor/awake/<room>`. It starts at the ESP's boot, so the ROM boot
-  before it (tens of ms) is not included. `sensor/pinned/<room>` = 0 means the access point changed.
+- **Software, all sensors, always:** the InfluxDB field `awake` (measurement `ltl`, tag `room`). It starts at the
+  ESP's boot, so the ROM boot before it (tens of ms) is not included. `pinned` = 0 means the access point changed.
+  Sensors send to the bridge host's IP (`mqtt_server` in `credentials.h`), UDP port 1885.
 - **Oscilloscope, one board, everything:** no test points needed.
   - Channel 1 on the **+** pad of C8 (1206, top edge of the ESP area): the 3.3 V rail is on exactly as long as the sensor is awake.
   - Channel 2 on the ESP-12F's **pad 7 (GPIO13)** at the module edge: HIGH from "WiFi connected" until the bridge's OK.
