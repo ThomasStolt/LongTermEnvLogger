@@ -72,7 +72,8 @@ func ParseDatagram(b []byte) (Reading, error) {
 	return r, nil
 }
 
-// LineProtocol is the InfluxDB line for r, received at t (precision s).
+// LineProtocol is the InfluxDB line for r, received at t: whole seconds in ns (the spool is written
+// with precision ns), so a sensor resend within the same second overwrites the same point.
 func (r Reading) LineProtocol(t time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "ltl,room=%03d ", r.Room)
@@ -83,6 +84,6 @@ func (r Reading) LineProtocol(t time.Time) string {
 		fmt.Fprintf(&b, "hum=%s,", r.Hum)
 	}
 	fmt.Fprintf(&b, `volt=%di,awake=%di,pinned=%di,rssi=%di,bssid="%s",channel=%di,fw="%s" %d`,
-		r.ADC, r.Awake, r.Pinned, r.RSSI, r.BSSID, r.Channel, r.FW, t.Unix())
+		r.ADC, r.Awake, r.Pinned, r.RSSI, r.BSSID, r.Channel, r.FW, t.Unix()*1e9)
 	return b.String()
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,10 +26,7 @@ func newTestOTA(t *testing.T) (*OTA, *[]string) {
 	t.Helper()
 	k := testKey(t)
 	events := &[]string{}
-	o, err := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { *events = append(*events, l) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	o := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { *events = append(*events, l) })
 	if err := o.Release(targetFW, signLikeSigningPy(t, k, []byte("image")), t0); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +63,7 @@ func TestCanaryGetsUpdateOthersGetOK(t *testing.T) {
 		t.Fatal(got)
 	}
 	for _, want := range []string{
-		`ltl_ota,room=253 event="offered",version="5.2.0+cd34ef5",attempt=1i 1765900000`,
+		`ltl_ota,room=253 event="offered",version="5.2.0+cd34ef5",attempt=1i 1765900000000000000`,
 		`ltl_ota,room=253 event="succeeded"`,
 	} {
 		if !hasEvent(*events, want) {
@@ -151,10 +149,7 @@ func TestStatePersists(t *testing.T) {
 	o, _ := newTestOTA(t)
 	o.SetRollout(Rooms{List: []int{253}}, t0)
 	o.Decide(reading(253, "AA", oldFW), "10.0.0.253", t0)
-	again, err := LoadOTA(o.Dir, o.Pub, 772, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	again := LoadOTA(o.Dir, o.Pub, 772, nil)
 	if again.m.Version != targetFW || len(again.m.Rooms.List) != 1 || !again.st.Rooms[253].Pending {
 		t.Fatalf("%+v %+v", again.m, again.st.Rooms[253])
 	}
@@ -207,10 +202,7 @@ func TestResendWhileHaltedGetsOK(t *testing.T) {
 
 func TestReleaseAndRolloutReturnSaveErrors(t *testing.T) {
 	k := testKey(t)
-	o, err := LoadOTA(t.TempDir(), &k.PublicKey, 772, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	o := LoadOTA(t.TempDir(), &k.PublicKey, 772, nil)
 	img := signLikeSigningPy(t, k, []byte("x"))
 	if err := o.Release(targetFW, img, t0); err != nil { // so SetRollout fails on the write, not on "no release"
 		t.Fatal(err)
@@ -355,11 +347,93 @@ func TestStaleWaveOneRoomDoesNotBlockWaveTwo(t *testing.T) {
 func TestLoadTreatsMissingLastSeenAsNow(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "state.json"), []byte(`{"status":"running","rooms":{"7":{"fw":"x"}}}`), 0o644)
-	o, err := LoadOTA(dir, nil, 772, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	o := LoadOTA(dir, nil, 772, nil)
 	if time.Since(o.st.Rooms[7].LastSeen) > time.Minute {
 		t.Fatal("a room without last_seen counts as seen at load time")
+	}
+}
+
+// A wave-1 room whose readings never qualify (low battery, weak signal) is never offered; it must not block wave 2.
+func TestIneligibleWaveOneRoomDoesNotBlockWaveTwo(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ {
+		o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	var wave1 []int
+	for room, rs := range o.st.Rooms {
+		if rs.Wave == 1 {
+			wave1 = append(wave1, room)
+		}
+	}
+	a, b := wave1[0], wave1[1]
+	low := reading(a, "AA", oldFW)
+	low.ADC = 700
+	if o.Decide(low, "x", t0) != "OK" {
+		t.Fatal("low battery gets OK")
+	}
+	o.Decide(reading(b, "BB", oldFW), "x", t0) // UPD
+	o.Decide(reading(b, "BB", targetFW), "x", t0.Add(10*time.Second))
+	if o.st.Wave != 2 {
+		t.Fatal("low-battery wave-1 room", a, "must not block wave 2")
+	}
+}
+
+func TestWaveOneOnlyFromEligibleRooms(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ {
+		r := reading(room, "A", oldFW)
+		if room != 20 {
+			r.ADC = 700
+		}
+		o.Decide(r, "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	for room, rs := range o.st.Rooms {
+		if (rs.Wave == 1) != (room == 20) {
+			t.Fatalf("only the eligible room 20 is in wave 1, room %d has wave %d", room, rs.Wave)
+		}
+	}
+}
+
+func TestEventTimestampsStrictlyIncrease(t *testing.T) {
+	o, events := newTestOTA(t)
+	*events = nil
+	o.event(253, "failed", targetFW, 1, t0)
+	o.event(0, "halted", targetFW, 0, t0)
+	o.event(253, "offered", targetFW, 2, t0.Add(-time.Second)) // clock stepped back
+	var ts []int64
+	for _, e := range *events {
+		f := strings.Fields(e)
+		v, _ := strconv.ParseInt(f[len(f)-1], 10, 64)
+		ts = append(ts, v)
+	}
+	if ts[0] != t0.UnixNano() || ts[1] <= ts[0] || ts[2] <= ts[1] {
+		t.Fatalf("ltl_ota timestamps must be ns and strictly increasing: %v", ts)
+	}
+}
+
+func TestLoadResetsPendingLastOffer(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "state.json"), []byte(`{"status":"running","rooms":{"7":{"fw":"x","pending":true,"last_offer":"2020-01-01T00:00:00Z"}}}`), 0o644)
+	o := LoadOTA(dir, nil, 772, nil)
+	if time.Since(o.st.Rooms[7].LastOffer) > time.Minute {
+		t.Fatal("a pending offer counts from load time (no RTC on the Pi)")
+	}
+}
+
+func TestCorruptStateFallsBackToDataBridge(t *testing.T) {
+	o, _ := newTestOTA(t)
+	o.SetRollout(Rooms{List: []int{253}}, t0)
+	os.WriteFile(filepath.Join(o.Dir, "state.json"), []byte(`{"status":`), 0o644)
+	again := LoadOTA(o.Dir, o.Pub, 772, nil)
+	if again.Pub != nil {
+		t.Fatal("a corrupt state.json disables updates")
+	}
+	if got := again.Decide(reading(253, "AA", oldFW), "x", t0); got != "OK" {
+		t.Fatal("bridge must still answer OK, got", got)
+	}
+	if _, err := os.Stat(filepath.Join(o.Dir, "state.json.bad")); err != nil {
+		t.Fatal("corrupt state.json must be moved aside:", err)
 	}
 }

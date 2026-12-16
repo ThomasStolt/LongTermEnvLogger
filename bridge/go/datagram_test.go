@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,13 +63,18 @@ func TestMalformedDatagramsRejected(t *testing.T) {
 
 func TestLineProtocol(t *testing.T) {
 	r, _ := ParseDatagram([]byte("253;21.04;40.5;845;1290;1;-51;788A20D17751;1;5.1.0+ab12cd3"))
-	want := `ltl,room=253 temp=21.04,hum=40.5,volt=845i,awake=1290i,pinned=1i,rssi=-51i,bssid="78:8A:20:D1:77:51",channel=1i,fw="5.1.0+ab12cd3" 1765900000`
+	want := `ltl,room=253 temp=21.04,hum=40.5,volt=845i,awake=1290i,pinned=1i,rssi=-51i,bssid="78:8A:20:D1:77:51",channel=1i,fw="5.1.0+ab12cd3" 1765900000000000000`
 	if got := r.LineProtocol(time.Unix(1765900000, 0)); got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
 	}
 	r, _ = ParseDatagram([]byte("7;;;690;1200;0;-60;F09FC2A1B2C3;6;5.1.0"))
-	want = `ltl,room=007 volt=690i,awake=1200i,pinned=0i,rssi=-60i,bssid="F0:9F:C2:A1:B2:C3",channel=6i,fw="5.1.0" 1`
+	want = `ltl,room=007 volt=690i,awake=1200i,pinned=0i,rssi=-60i,bssid="F0:9F:C2:A1:B2:C3",channel=6i,fw="5.1.0" 1000000000`
 	if got := r.LineProtocol(time.Unix(1, 0)); got != want {
 		t.Fatalf("\n got %s\nwant %s", got, want)
+	}
+	// whole seconds in ns, so a resend in the same second overwrites the same point
+	at := time.Date(2026, 12, 16, 12, 0, 0, 7e8, time.UTC)
+	if got := r.LineProtocol(at); !strings.HasSuffix(got, fmt.Sprintf(" %d", at.Truncate(time.Second).UnixNano())) {
+		t.Fatal("12:00:00.7 must be stored as 12:00:00:", got)
 	}
 }

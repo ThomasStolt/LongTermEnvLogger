@@ -26,10 +26,7 @@ func TestBridgeEndToEnd(t *testing.T) {
 
 	k := testKey(t)
 	spool := &Spool{Path: filepath.Join(t.TempDir(), "spool"), Max: 1 << 20}
-	ota, err := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { spool.Append(l) })
-	if err != nil {
-		t.Fatal(err)
-	}
+	ota := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { spool.Append(l) })
 	if err := ota.Release(targetFW, signLikeSigningPy(t, k, []byte("image")), time.Now()); err != nil {
 		t.Fatal(err)
 	}

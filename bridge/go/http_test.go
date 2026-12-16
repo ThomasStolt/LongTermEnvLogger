@@ -29,7 +29,7 @@ func put(t *testing.T, url, token string, body []byte) (int, string) {
 func TestAdminReleaseRolloutAndDownload(t *testing.T) {
 	k := testKey(t)
 	events := &[]string{}
-	o, _ := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { *events = append(*events, l) })
+	o := LoadOTA(t.TempDir(), &k.PublicKey, 772, func(l string) { *events = append(*events, l) })
 	srv := httptest.NewServer(o.Handler("secret"))
 	defer srv.Close()
 	img := signLikeSigningPy(t, k, []byte("image"))
@@ -73,7 +73,7 @@ func TestAdminReleaseRolloutAndDownload(t *testing.T) {
 }
 
 func TestDownloadBeforeAnyRelease(t *testing.T) {
-	o, _ := LoadOTA(t.TempDir(), nil, 772, nil)
+	o := LoadOTA(t.TempDir(), nil, 772, nil)
 	srv := httptest.NewServer(o.Handler(""))
 	defer srv.Close()
 	resp, _ := http.Get(srv.URL + "/fw/ltl.bin")

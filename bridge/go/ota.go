@@ -62,8 +62,9 @@ type RoomState struct {
 	LastSeen  time.Time `json:"last_seen"`
 	Attempts  int       `json:"attempts"`
 	LastOffer time.Time `json:"last_offer"`
-	Pending   bool      `json:"pending"` // got UPD, outcome not known yet
-	Wave      int       `json:"wave"`    // 1 or 2 while rooms is "all"
+	Pending   bool      `json:"pending"`  // got UPD, outcome not known yet
+	Wave      int       `json:"wave"`     // 1 or 2 while rooms is "all"
+	Eligible  bool      `json:"eligible"` // last reading had RSSI and battery for an update
 }
 
 type State struct {
@@ -88,32 +89,49 @@ type OTA struct {
 	m      Manifest
 	st     State
 	slots  map[int]slot
+	last   time.Time // last ltl_ota timestamp; events are strictly increasing so none overwrites another
 }
 
-func LoadOTA(dir string, pub *rsa.PublicKey, minADC int, event func(string)) (*OTA, error) {
-	o := &OTA{Dir: dir, Pub: pub, MinADC: minADC, Event: event, slots: map[int]slot{},
-		st: State{Status: "running", Rooms: map[int]*RoomState{}}}
+// LoadOTA never fails: if manifest.json or state.json cannot be loaded, the bridge runs as a pure
+// data bridge (updates disabled, fresh state) and a corrupt file is moved aside to <name>.bad.
+func LoadOTA(dir string, pub *rsa.PublicKey, minADC int, event func(string)) *OTA {
+	fresh := func() (Manifest, State) { return Manifest{}, State{Status: "running", Rooms: map[int]*RoomState{}} }
+	o := &OTA{Dir: dir, Pub: pub, MinADC: minADC, Event: event, slots: map[int]slot{}}
+	o.m, o.st = fresh()
 	for name, v := range map[string]any{"manifest.json": &o.m, "state.json": &o.st} {
-		b, err := os.ReadFile(filepath.Join(dir, name))
+		path := filepath.Join(dir, name)
+		b, err := os.ReadFile(path)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if err != nil {
-			return nil, err
+		if err == nil {
+			if err = json.Unmarshal(b, v); err != nil {
+				if rerr := os.Rename(path, path+".bad"); rerr != nil {
+					log.Printf("ERROR: %s: %v", name, rerr)
+				}
+				err = fmt.Errorf("corrupt, moved to %s.bad: %w", name, err)
+			}
 		}
-		if err := json.Unmarshal(b, v); err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+		if err != nil {
+			log.Printf("ERROR: %s: %v -- FIRMWARE UPDATES DISABLED, bridging data only", name, err)
+			o.Pub = nil
+			o.m, o.st = fresh()
+			break
 		}
 	}
 	if o.st.Rooms == nil {
 		o.st.Rooms = map[int]*RoomState{}
 	}
+	now := time.Now()
 	for _, rs := range o.st.Rooms {
 		if rs.LastSeen.IsZero() { // older state.json: count as seen now
-			rs.LastSeen = time.Now()
+			rs.LastSeen = now
+		}
+		if rs.Pending { // no RTC on the Pi: count a pending offer from now, not from a clock that may jump
+			rs.LastOffer = now
 		}
 	}
-	return o, nil
+	return o
 }
 
 // saveLocked writes manifest.json and state.json; Release and SetRollout return its error,
@@ -132,11 +150,15 @@ func (o *OTA) saveLocked() error {
 
 // event writes one ltl_ota point; room 0 leaves out the room tag.
 func (o *OTA) event(room int, ev, version string, attempt int, now time.Time) {
+	if !now.After(o.last) {
+		now = o.last.Add(1)
+	}
+	o.last = now
 	tag := ""
 	if room > 0 {
 		tag = fmt.Sprintf(",room=%03d", room)
 	}
-	line := fmt.Sprintf(`ltl_ota%s event="%s",version="%s",attempt=%di %d`, tag, ev, version, attempt, now.Unix())
+	line := fmt.Sprintf(`ltl_ota%s event="%s",version="%s",attempt=%di %d`, tag, ev, version, attempt, now.UnixNano())
 	log.Print(line)
 	if o.Event != nil {
 		o.Event(line)
@@ -156,6 +178,7 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 		o.st.Rooms[r.Room] = rs
 	}
 	rs.FW, rs.IP, rs.LastSeen = r.FW, ip, now
+	rs.Eligible = r.RSSI > minRSSI && r.ADC >= o.MinADC
 	if rs.Pending {
 		// d < 0: LastOffer from state.json is ahead of a clock that restarted behind; count it as expired.
 		d := now.Sub(rs.LastOffer)
@@ -197,7 +220,7 @@ func (o *OTA) offerableLocked(r Reading, rs *RoomState) bool {
 	if o.Pub == nil || o.m.Version == "" || r.FW == o.m.Version || o.st.Status != "running" {
 		return false
 	}
-	if rs.Attempts >= maxAttempts || r.RSSI <= minRSSI || r.ADC < o.MinADC {
+	if rs.Attempts >= maxAttempts || !rs.Eligible {
 		return false
 	}
 	if o.m.Rooms.All {
@@ -228,14 +251,15 @@ func (o *OTA) finishLocked(room int, rs *RoomState, outcome string, now time.Tim
 }
 
 // advanceWaveLocked starts wave 2 once every wave-1 room is on target or out of attempts.
-// A room is finished when on target, silent for staleAfter, or out of attempts with none pending.
+// A room is finished when on target, silent for staleAfter, or not pending and out of attempts or
+// not eligible (its last reading had too weak a signal or battery, so it would never be offered).
 func (o *OTA) advanceWaveLocked(now time.Time) {
 	if !o.m.Rooms.All || o.st.Wave != 1 {
 		return
 	}
 	for _, rs := range o.st.Rooms {
 		if rs.Wave == 1 && rs.FW != o.m.Version && now.Sub(rs.LastSeen) <= staleAfter &&
-			(rs.Attempts < maxAttempts || rs.Pending) {
+			(rs.Pending || rs.Eligible && rs.Attempts < maxAttempts) {
 			return
 		}
 	}
@@ -300,7 +324,7 @@ func (o *OTA) SetRollout(rooms Rooms, now time.Time) error {
 		var todo []int
 		for room, rs := range o.st.Rooms {
 			rs.Wave = 2
-			if rs.FW != o.m.Version && rs.Attempts < maxAttempts && now.Sub(rs.LastSeen) <= staleAfter {
+			if rs.FW != o.m.Version && rs.Eligible && rs.Attempts < maxAttempts && now.Sub(rs.LastSeen) <= staleAfter {
 				todo = append(todo, room)
 			}
 		}

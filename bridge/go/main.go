@@ -24,24 +24,29 @@ func main() {
 	flag.Parse()
 	log.SetFlags(0) // journald adds the time
 
+	token := os.Getenv("INFLUX_TOKEN")
+	if *org == "" || *bucket == "" || token == "" {
+		log.Fatal("-influx-org, -influx-bucket and $INFLUX_TOKEN must all be set")
+	}
 	var pub *rsa.PublicKey
-	if b, err := os.ReadFile(filepath.Join(*fwDir, "public.key")); err == nil {
-		if pub, err = LoadPublicKey(b); err != nil {
-			log.Fatal(err)
-		}
-	} else {
+	b, err := os.ReadFile(filepath.Join(*fwDir, "public.key"))
+	if err == nil {
+		pub, err = LoadPublicKey(b)
+	}
+	switch {
+	case os.IsNotExist(err):
 		log.Printf("no public.key in %s: firmware updates disabled", *fwDir)
+	case err != nil:
+		pub = nil
+		log.Printf("ERROR: public.key: %v -- FIRMWARE UPDATES DISABLED, bridging data only", err)
 	}
 	spool := &Spool{Path: *spoolPath, Max: 100 << 20}
-	ota, err := LoadOTA(*fwDir, pub, *minADC, func(l string) {
+	ota := LoadOTA(*fwDir, pub, *minADC, func(l string) {
 		if err := spool.Append(l); err != nil {
 			log.Print("spool: ", err)
 		}
 	})
-	if err != nil {
-		log.Fatal(err)
-	}
-	write := InfluxWriter(*influxURL, *org, *bucket, os.Getenv("INFLUX_TOKEN"))
+	write := InfluxWriter(*influxURL, *org, *bucket, token)
 	go every(10*time.Second, func() {
 		if err := spool.Flush(write); err != nil {
 			log.Print("InfluxDB: ", err, " (kept in the spool)")
@@ -56,7 +61,9 @@ func main() {
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
-	go func() { log.Fatal(srv.ListenAndServe()) }()
+	go func() { // without HTTP the sensors still get OK; only downloads and the admin API are gone
+		log.Print("ERROR: HTTP: ", srv.ListenAndServe(), " -- firmware downloads and /admin unavailable, UDP keeps running")
+	}()
 
 	conn, err := net.ListenPacket("udp", *udpAddr)
 	if err != nil {
