@@ -22,6 +22,7 @@ const (
 	maxAttempts  = 3
 	silentLimit  = 15 * time.Minute // no datagram this long after UPD = failed
 	haltFailures = 2                // failures within one wave stop the rollout
+	staleAfter   = 24 * time.Hour   // a room silent this long is dead for wave logic
 )
 
 // Rooms is the rollout target: a canary list or "all".
@@ -106,6 +107,11 @@ func LoadOTA(dir string, pub *rsa.PublicKey, minADC int, event func(string)) (*O
 	}
 	if o.st.Rooms == nil {
 		o.st.Rooms = map[int]*RoomState{}
+	}
+	for _, rs := range o.st.Rooms {
+		if rs.LastSeen.IsZero() { // older state.json: count as seen now
+			rs.LastSeen = time.Now()
+		}
 	}
 	return o, nil
 }
@@ -217,17 +223,19 @@ func (o *OTA) finishLocked(room int, rs *RoomState, outcome string, now time.Tim
 			o.event(0, "halted", o.m.Version, 0, now)
 		}
 	}
-	o.advanceWaveLocked()
+	o.advanceWaveLocked(now)
 	o.saveLocked()
 }
 
 // advanceWaveLocked starts wave 2 once every wave-1 room is on target or out of attempts.
-func (o *OTA) advanceWaveLocked() {
+// A room is finished when on target, silent for staleAfter, or out of attempts with none pending.
+func (o *OTA) advanceWaveLocked(now time.Time) {
 	if !o.m.Rooms.All || o.st.Wave != 1 {
 		return
 	}
 	for _, rs := range o.st.Rooms {
-		if rs.Wave == 1 && rs.FW != o.m.Version && rs.Attempts < maxAttempts {
+		if rs.Wave == 1 && rs.FW != o.m.Version && now.Sub(rs.LastSeen) <= staleAfter &&
+			(rs.Attempts < maxAttempts || rs.Pending) {
 			return
 		}
 	}
@@ -241,6 +249,11 @@ func (o *OTA) Tick(now time.Time) {
 	for room, rs := range o.st.Rooms {
 		if d := now.Sub(rs.LastOffer); rs.Pending && (d > silentLimit || d < 0) { // d < 0: clock behind state.json
 			o.finishLocked(room, rs, "failed", now)
+		}
+	}
+	if w := o.st.Wave; w == 1 { // dead wave-1 rooms may have been the last blockers
+		if o.advanceWaveLocked(now); o.st.Wave != w {
+			o.saveLocked()
 		}
 	}
 }
@@ -287,7 +300,7 @@ func (o *OTA) SetRollout(rooms Rooms, now time.Time) error {
 		var todo []int
 		for room, rs := range o.st.Rooms {
 			rs.Wave = 2
-			if rs.FW != o.m.Version && rs.Attempts < maxAttempts {
+			if rs.FW != o.m.Version && rs.Attempts < maxAttempts && now.Sub(rs.LastSeen) <= staleAfter {
 				todo = append(todo, room)
 			}
 		}
@@ -296,7 +309,7 @@ func (o *OTA) SetRollout(rooms Rooms, now time.Time) error {
 			o.st.Rooms[room].Wave = 1
 		}
 		o.st.Wave = 1
-		o.advanceWaveLocked() // nothing to do in wave 1: straight to wave 2
+		o.advanceWaveLocked(now) // nothing to do in wave 1: straight to wave 2
 	}
 	return o.saveLocked()
 }

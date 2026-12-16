@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -227,5 +228,138 @@ func TestReleaseAndRolloutReturnSaveErrors(t *testing.T) {
 	}
 	if o.SetRollout(Rooms{List: []int{1}}, t0) == nil {
 		t.Error("SetRollout must fail when state.json cannot be written")
+	}
+}
+
+func TestRolloutToAllRunsTwoWaves(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ { // the bridge knows 20 rooms on the old version
+		o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	var wave1 []int
+	for room := 1; room <= 20; room++ {
+		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0) == "UPD" {
+			wave1 = append(wave1, room)
+		}
+	}
+	if len(wave1) != 2 {
+		t.Fatalf("first wave is 10 %% of 20 rooms, got %v", wave1)
+	}
+	later := t0.Add(5 * time.Minute)
+	for _, room := range wave1 {
+		o.Decide(reading(room, fmt.Sprintf("AP%02d", room), targetFW), "x", later)
+	}
+	inWave1 := map[int]bool{wave1[0]: true, wave1[1]: true}
+	upd := 0
+	for room := 1; room <= 20; room++ {
+		if inWave1[room] {
+			continue
+		}
+		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", later) == "UPD" {
+			upd++
+		}
+	}
+	if upd != slotsSite {
+		t.Fatalf("second wave fills all %d site slots, got %d", slotsSite, upd)
+	}
+}
+
+func TestNewRoomDuringAllJoinsWaveTwo(t *testing.T) {
+	o, _ := newTestOTA(t)
+	o.Decide(reading(1, "A", oldFW), "x", t0)
+	o.Decide(reading(2, "B", oldFW), "x", t0)
+	o.SetRollout(Rooms{All: true}, t0) // ceil(10 % of 2) = 1 room in wave 1
+	if o.Decide(reading(99, "C", oldFW), "x", t0) != "OK" {
+		t.Fatal("a room first seen during wave 1 waits for wave 2")
+	}
+}
+
+func TestResumeAllKeepsWaves(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ {
+		o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	before := map[int]int{}
+	for room, rs := range o.st.Rooms {
+		before[room] = rs.Wave
+	}
+	o.SetRollout(Rooms{All: true}, t0.Add(time.Minute))
+	for room, rs := range o.st.Rooms {
+		if rs.Wave != before[room] {
+			t.Fatal("resume must not pick new waves")
+		}
+	}
+}
+
+// Ruling A: a wave-1 room on its last attempt is not finished while that attempt is pending.
+func TestWaveTwoWaitsForPendingLastAttempt(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ {
+		o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	var wave1 []int
+	for room, rs := range o.st.Rooms {
+		if rs.Wave == 1 {
+			wave1 = append(wave1, room)
+		}
+	}
+	a, b := wave1[0], wave1[1]
+	ra := o.st.Rooms[a]
+	ra.Attempts, ra.Pending, ra.LastOffer = maxAttempts, true, t0
+	o.Decide(reading(b, "BB", oldFW), "x", t0) // UPD
+	o.Decide(reading(b, "BB", targetFW), "x", t0.Add(10*time.Second))
+	if o.st.Wave != 1 {
+		t.Fatal("wave 2 must wait while room", a, "has its last attempt pending")
+	}
+	o.Decide(reading(a, "AA", targetFW), "x", t0.Add(20*time.Second))
+	if o.st.Wave != 2 {
+		t.Fatal("wave 2 starts once the last attempt succeeded")
+	}
+}
+
+// Ruling B: rooms silent for staleAfter stay out of wave 1 and do not block wave 2.
+func TestStaleRoomsLeaveWaveOne(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 19; room++ {
+		o.Decide(reading(room, "A", oldFW), "x", t0)
+	}
+	now := t0.Add(staleAfter + time.Hour)
+	o.Decide(reading(20, "A", oldFW), "x", now)
+	o.SetRollout(Rooms{All: true}, now)
+	for room, rs := range o.st.Rooms {
+		if (rs.Wave == 1) != (room == 20) {
+			t.Fatalf("only the live room 20 is in wave 1, room %d has wave %d", room, rs.Wave)
+		}
+	}
+}
+
+func TestStaleWaveOneRoomDoesNotBlockWaveTwo(t *testing.T) {
+	o, _ := newTestOTA(t)
+	for room := 1; room <= 20; room++ {
+		o.Decide(reading(room, "A", oldFW), "x", t0)
+	}
+	o.SetRollout(Rooms{All: true}, t0)
+	o.Tick(t0.Add(staleAfter - time.Hour))
+	if o.st.Wave != 1 {
+		t.Fatal("rooms seen within 24 h still block wave 2")
+	}
+	o.Tick(t0.Add(staleAfter + time.Hour))
+	if o.st.Wave != 2 {
+		t.Fatal("dead wave-1 rooms must not block wave 2")
+	}
+}
+
+func TestLoadTreatsMissingLastSeenAsNow(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "state.json"), []byte(`{"status":"running","rooms":{"7":{"fw":"x"}}}`), 0o644)
+	o, err := LoadOTA(dir, nil, 772, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(o.st.Rooms[7].LastSeen) > time.Minute {
+		t.Fatal("a room without last_seen counts as seen at load time")
 	}
 }
