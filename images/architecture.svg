@@ -12,7 +12,7 @@
     </g>
   </defs>
   <style>
-    :root { background: #000; display: block; margin: auto; position: absolute; inset: 0; }   /* opened on its own: centred on a black page; ignored when embedded */
+    :root { background: #000; width: 100vw; height: 100vh; }   /* opened on its own: scaled to the window and centred on black; embedded, the image box is the viewport */
     .t { fill: #cfe9ff; font-size: 17px; }
     .s { fill: #7fa8cc; font-size: 14.5px; }
     .h { fill: #ffffff; font-size: 21px; font-weight: 700; letter-spacing: .04em; }
