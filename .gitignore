@@ -8,3 +8,4 @@ tool/sensors_*.csv
 kicad_5.0/kicad_5.0-backups/
 kicad_5.0/.history/
 kicad_5.0/*.kicad_prl
+bridge/go/ltl-bridge-*

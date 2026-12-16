@@ -309,45 +309,48 @@ compared to the original firmware:
 
 The estimates are not measured yet. Every sensor reports its real awake time, see below.
 
-### UDP → MQTT Bridge
+### Bridge (`ltl-bridge`)
 
-Sensors don't talk MQTT any more. They send one UDP datagram (port 1885) to the host named in
-`mqtt_server` in `credentials.h`, and `bridge/ltl_udp_bridge.py` on that host publishes it:
+Sensors send one UDP datagram (port 1885) per wake:
 
-| Topic | Payload |
-|---|---|
-| `sensor/temp/<room>` | °C, 2 decimals (missing if the SHT40 read failed) |
-| `sensor/hum/<room>` | %RH, 1 decimal (missing if the SHT40 read failed) |
-| `sensor/volt/<room>` | battery ADC value (0–1023) |
-| `sensor/awake/<room>` | ms from boot until the datagram that got through was sent (about 1.3 s with the learned access point; more if the network was slow to pass data) |
-| `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect, 2 = learned AP was below −75 dBm, so the sensor connected normally to look for a better one (once per weak AP) |
-| `sensor/rssi/<room>` | WiFi signal strength in dBm (e.g. −67); below about −80 the link gets unreliable |
-| `sensor/bssid/<room>` | access point the sensor is connected to (e.g. `F0:9F:C2:A1:B2:C3`) |
-| `sensor/channel/<room>` | its WiFi channel (1–14) |
+```
+room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw
+253;21.04;40.5;845;1290;1;-51;788A20D17751;1;5.1.0+ab12cd3
+```
 
-The bridge answers `OK`; until it arrives the sensor resends every 100 ms, for up to 1.5 s, and then switches off anyway.
+`ltl-bridge` (Go, `bridge/go/`) answers every valid datagram at once with `OK`, or `UPD` when the sensor should
+update its firmware. It writes the measurement to InfluxDB 2 as
+`ltl,room=253 temp=…,hum=…,volt=…i,awake=…i,pinned=…i,rssi=…i,bssid="…",channel=…i,fw="…"`.
+Measurements wait in an on-disk spool (`/var/lib/ltl/spool`) until InfluxDB accepts them, so a slow or missing
+database never keeps a sensor awake. There is no MQTT output.
+
+Port 8266 serves the signed firmware (`/fw/ltl.bin`) and the admin API for the programmer tool
+(`PUT /admin/release`, `PUT /admin/rollout`, token in `LTL_ADMIN_TOKEN`). Update events go to the measurement
+`ltl_ota`. Rollout rules: see `docs/superpowers/specs/2026-12-16-ota-updates-design.md`.
+
+Build and test on the Mac:
 
 ```bash
-pip install paho-mqtt
-python3 bridge/ltl_udp_bridge.py            # --broker localhost --mqtt-port 1883 --udp-port 1885
-cd bridge && pytest                         # parser tests
+cd bridge/go && go test -race ./...
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ltl-bridge-arm64 .   # 64-bit Pi OS
+GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ltl-bridge-armv7 .  # 32-bit
 ```
 
-To run it permanently, e.g. as a systemd service:
+Install on the bridge host (once; `HOST` = e.g. `pi@raspi-053`):
 
-```ini
-[Service]
-EnvironmentFile=/etc/ltl/bridge.env
-ExecStart=/usr/bin/python3 /opt/ltl/ltl_udp_bridge.py --influx-url http://localhost:8086 --influx-org ORG --influx-bucket ltl
-Restart=always
-[Install]
-WantedBy=multi-user.target
+```bash
+scp bridge/go/ltl-bridge-arm64 HOST:/tmp/ltl-bridge
+scp bridge/go/ltl-bridge.service HOST:/tmp/
+ssh HOST 'sudo useradd --system --no-create-home --shell /usr/sbin/nologin ltl 2>/dev/null
+  sudo install -d -o ltl -g ltl /opt/ltl/fw /var/lib/ltl
+  sudo install -m 755 /tmp/ltl-bridge /opt/ltl/ltl-bridge
+  sudo install -m 644 /tmp/ltl-bridge.service /etc/systemd/system/ltl-bridge.service
+  sudo systemctl daemon-reload'
 ```
 
-With `--influx-url` the bridge also writes each datagram to InfluxDB 2 as one point of the measurement
-`ltl` (tag `room`, fields `temp`, `hum`, `volt`, `awake`, `pinned`, `rssi`, `bssid` (text), `channel`). The write token comes from
-`INFLUX_TOKEN` (here: `/etc/ltl/bridge.env`, readable by root only). Leave the three options out to
-publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x and Python 3.9+.
+`/etc/ltl/bridge.env` (mode 600, owner root) holds `INFLUX_TOKEN`, `INFLUX_ORG`, `INFLUX_BUCKET` and
+`LTL_ADMIN_TOKEN` (create with `openssl rand -hex 24`). Copy `code/LTL_sensor/public.key` to
+`/opt/ltl/fw/public.key` to enable updates; without it the bridge only forwards data.
 
 ### Measuring the Wake Time
 
