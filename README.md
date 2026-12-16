@@ -43,9 +43,7 @@ If you think about it in detail, this project is not quite as trivial as it firs
 
 ## Overview
 
-<a href="https://raw.githubusercontent.com/ThomasStolt/LongTermEnvLogger/master/images/architecture.svg"><img src="images/architecture.svg" width="100%" alt="School deployment: sensors send one UDP datagram over WiFi to the LTL bridge, which answers OK and writes to InfluxDB; Grafana shows the data"></a>
-
-Click the picture to open it on its own at full size (1200 × 898 px), where it can be zoomed.
+<a href="images/architecture.svg"><img src="images/architecture.svg" width="100%" alt="School deployment: sensors send one UDP datagram over WiFi to the LTL bridge, which answers OK and writes to InfluxDB; Grafana shows the data"></a>
 
 This is the planned deployment at the school. Every sensor wakes about every 5 minutes, measures and sends one
 UDP datagram (port 1885) to the bridge. The bridge answers `OK` at once, so the sensor cuts its own power after
