@@ -110,13 +110,18 @@ func LoadOTA(dir string, pub *rsa.PublicKey, minADC int, event func(string)) (*O
 	return o, nil
 }
 
-func (o *OTA) saveLocked() {
+// saveLocked writes manifest.json and state.json; Release and SetRollout return its error,
+// Decide and Tick log it (a lost write only costs a re-offer after a restart).
+func (o *OTA) saveLocked() error {
+	var errs []error
 	for name, v := range map[string]any{"manifest.json": o.m, "state.json": o.st} {
 		b, _ := json.MarshalIndent(v, "", "  ")
 		if err := replaceFile(filepath.Join(o.Dir, name), b); err != nil {
 			log.Printf("save %s: %v", name, err)
+			errs = append(errs, err)
 		}
 	}
+	return errors.Join(errs...)
 }
 
 // event writes one ltl_ota point; room 0 leaves out the room tag.
@@ -146,11 +151,16 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 	}
 	rs.FW, rs.IP, rs.LastSeen = r.FW, ip, now
 	if rs.Pending {
+		// d < 0: LastOffer from state.json is ahead of a clock that restarted behind; count it as expired.
+		d := now.Sub(rs.LastOffer)
 		switch {
 		case r.FW == o.m.Version:
 			o.finishLocked(r.Room, rs, "succeeded", now)
-		case now.Sub(rs.LastOffer) < slotTimeout:
-			return "UPD" // resend of the datagram that got UPD
+		case d >= 0 && d < slotTimeout:
+			if o.Pub != nil && o.st.Status == "running" {
+				return "UPD" // resend of the datagram that got UPD
+			}
+			return "OK" // halted or disabled meanwhile; the pending offer fails later
 		default:
 			o.finishLocked(r.Room, rs, "failed", now)
 		}
@@ -229,7 +239,7 @@ func (o *OTA) Tick(now time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for room, rs := range o.st.Rooms {
-		if rs.Pending && now.Sub(rs.LastOffer) > silentLimit {
+		if d := now.Sub(rs.LastOffer); rs.Pending && (d > silentLimit || d < 0) { // d < 0: clock behind state.json
 			o.finishLocked(room, rs, "failed", now)
 		}
 	}
@@ -259,8 +269,7 @@ func (o *OTA) Release(version string, img []byte, now time.Time) error {
 		rs.Attempts, rs.Pending, rs.Wave = 0, false, 0
 	}
 	o.slots = map[int]slot{}
-	o.saveLocked()
-	return nil
+	return o.saveLocked()
 }
 
 // SetRollout sets the target rooms and resumes a halted rollout.
@@ -289,6 +298,5 @@ func (o *OTA) SetRollout(rooms Rooms, now time.Time) error {
 		o.st.Wave = 1
 		o.advanceWaveLocked() // nothing to do in wave 1: straight to wave 2
 	}
-	o.saveLocked()
-	return nil
+	return o.saveLocked()
 }

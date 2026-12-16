@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -170,5 +172,60 @@ func TestRoomsJSON(t *testing.T) {
 	var r Rooms
 	if r.UnmarshalJSON([]byte(`"some"`)) == nil {
 		t.Fatal(`only "all" or a list`)
+	}
+}
+
+func TestPendingOfferFromTheFutureExpires(t *testing.T) {
+	o, events := newTestOTA(t)
+	o.SetRollout(Rooms{List: []int{253}}, t0)
+	o.Decide(reading(253, "AA", oldFW), "x", t0)
+	o.st.Rooms[253].LastOffer = t0.Add(time.Hour) // clock restarted behind state.json
+	o.Tick(t0.Add(time.Minute))
+	if !hasEvent(*events, `ltl_ota,room=253 event="failed"`) || o.st.Rooms[253].Pending {
+		t.Fatal("a negative age must not keep the room pending")
+	}
+	// the same on the Decide path: a future offer is not a resend within the slot
+	rs := o.st.Rooms[253]
+	rs.Pending, rs.LastOffer, o.st.WaveFailures, o.st.Status = true, t0.Add(time.Hour), 0, "running"
+	*events = nil
+	o.Decide(reading(253, "AA", oldFW), "x", t0.Add(2*time.Minute))
+	if !hasEvent(*events, `event="failed"`) {
+		t.Fatal("future offer must count as failed, not as a resend")
+	}
+}
+
+func TestResendWhileHaltedGetsOK(t *testing.T) {
+	o, _ := newTestOTA(t)
+	o.SetRollout(Rooms{List: []int{253, 254}}, t0)
+	o.Decide(reading(253, "AA", oldFW), "x", t0)
+	o.st.Status = "halted"
+	if got := o.Decide(reading(253, "AA", oldFW), "x", t0.Add(time.Second)); got != "OK" {
+		t.Fatal("halted: resend must get OK, got", got)
+	}
+}
+
+func TestReleaseAndRolloutReturnSaveErrors(t *testing.T) {
+	k := testKey(t)
+	o, err := LoadOTA(t.TempDir(), &k.PublicKey, 772, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := signLikeSigningPy(t, k, []byte("x"))
+	if err := o.Release(targetFW, img, t0); err != nil { // so SetRollout fails on the write, not on "no release"
+		t.Fatal(err)
+	}
+	if err := os.Chmod(o.Dir, 0o500); err != nil {
+		t.Skip(err)
+	}
+	defer os.Chmod(o.Dir, 0o700)
+	if f, err := os.Create(filepath.Join(o.Dir, "probe")); err == nil {
+		f.Close()
+		t.Skip("directory still writable (root?)")
+	}
+	if o.Release("5.3.0+aaaaaaa", img, t0) == nil {
+		t.Error("Release must fail when nothing can be written")
+	}
+	if o.SetRollout(Rooms{List: []int{1}}, t0) == nil {
+		t.Error("SetRollout must fail when state.json cannot be written")
 	}
 }
