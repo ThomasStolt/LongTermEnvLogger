@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 806" width="1200" height="806" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 844" width="1200" height="844" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
   <title>LongTermEnvLogger architecture: blueprint</title>
   <defs>
     <pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1d3a5c" stroke-width="1"/></pattern>
@@ -18,26 +18,31 @@
     .wire { fill: none; stroke: #3d7cbf; stroke-width: 2; stroke-dasharray: 6 6; }
     .box { fill: #0f2a47; stroke: #7fd1ff; stroke-width: 2; }
     .wake { animation: wake 10s infinite; }
-    @keyframes wake { 0%, 49%, 96%, 100% { fill: #24476e; } 50%, 95% { fill: #59f0a8; } }
+    @keyframes wake { 0%, 39%, 86%, 100% { fill: #24476e; } 40%, 85% { fill: #59f0a8; } }
     .draw { stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw 5s ease-in-out infinite; }
     @keyframes draw { 0% { stroke-dashoffset: 520; } 60%, 100% { stroke-dashoffset: 0; } }
   </style>
-  <rect width="1200" height="806" fill="#0b1e33"/>
-  <rect width="1200" height="806" fill="url(#g)"/>
-  <rect width="1200" height="806" fill="url(#G)"/>
+  <rect width="1200" height="844" fill="#0b1e33"/>
+  <rect width="1200" height="844" fill="url(#g)"/>
+  <rect width="1200" height="844" fill="url(#G)"/>
 
   <text x="40" y="40" class="h">LONG TERM ENVIRONMENT LOGGER · SCHOOL DEPLOYMENT</text>
   <g>
-    <rect x="40" y="52" width="570" height="36" fill="#0f2a47" fill-opacity=".6" stroke="#7fd1ff" stroke-width="1.2"/>
+    <rect x="40" y="52" width="1120" height="36" fill="#0f2a47" fill-opacity=".6" stroke="#7fd1ff" stroke-width="1.2"/>
     <path d="M40 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="46" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DWG NO.</text><text x="46" y="81" font-size="12.5" fill="#cfe9ff">LTL-ARCH-01</text>
     <path d="M152 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="158" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">BOARD</text><text x="158" y="81" font-size="12.5" fill="#cfe9ff">V6</text>
     <path d="M214 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="220" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">WAKE INTERVAL</text><text x="220" y="81" font-size="12.5" fill="#cfe9ff">~5 min</text>
     <path d="M318 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="324" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">AWAKE</text><text x="324" y="81" font-size="12.5" fill="#cfe9ff">~1.3 s</text>
-    <path d="M390 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="396" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">ASLEEP</text><text x="396" y="81" font-size="12.5" fill="#cfe9ff">35 nA</text>
-    <path d="M462 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="468" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DATE</text><text x="468" y="81" font-size="12.5" fill="#cfe9ff">2026-12-16</text>
-    <path d="M558 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="564" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">SHEET</text><text x="564" y="81" font-size="12.5" fill="#cfe9ff">1/1</text>
+    <path d="M390 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="396" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">ASLEEP</text><text x="396" y="81" font-size="12.5" fill="#cfe9ff">35 nA (TPL5111)</text>
+    <path d="M528 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="534" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DATE</text><text x="534" y="81" font-size="12.5" fill="#cfe9ff">2026-12-16</text>
+    <path d="M624 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="630" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">SHEET</text><text x="630" y="81" font-size="12.5" fill="#cfe9ff">1/1</text>
+    <path d="M676 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="682" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">SENSORS</text><text x="682" y="81" font-size="12.5" fill="#cfe9ff">≤ 254 rooms</text>
+    <path d="M788 52 V88" stroke="#7fd1ff" stroke-width="1"/><text x="794" y="62" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">HARDWARE</text><text x="794" y="81" font-size="12.5" fill="#cfe9ff">ESP8266 · SHT40 · 18650 + solar</text>
+    <rect x="40" y="88" width="1120" height="36" fill="#0f2a47" fill-opacity=".6" stroke="#7fd1ff" stroke-width="1.2"/>
+    <path d="M40 88 V124" stroke="#7fd1ff" stroke-width="1"/><text x="46" y="98" font-size="8.5" fill="#7fa8cc" letter-spacing=".06em">DATAGRAM · UDP 1885</text><text x="46" y="117" font-size="12.5" fill="#cfe9ff">room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel</text>
   </g>
 
+  <g transform="translate(0,40)">
   <!-- sensors -->
   <g transform="translate(40,110)">
     <use href="#board"/><circle cx="130" cy="28" r="6" class="wake"/><text x="0" y="74" class="s">Room 101</text>
@@ -48,8 +53,6 @@
   <g transform="translate(40,310)">
     <use href="#board"/><circle cx="130" cy="28" r="6" class="wake" style="animation-delay:-6.6s"/><text x="0" y="74" class="s">Room 253</text>
   </g>
-  <text x="40" y="420" class="s">… up to 254 rooms</text>
-  <text x="40" y="440" class="s">ESP8266 · SHT40 · 18650 + solar</text>
 
   <!-- wifi -->
   <g transform="translate(350,234)" fill="none" stroke="#7fd1ff" stroke-width="2.5" stroke-linecap="round">
@@ -57,13 +60,13 @@
   </g>
   <text x="372" y="290" text-anchor="middle" class="s">School WiFi</text>
 
-  <path id="p1" class="wire" d="M180 138 C 260 138, 290 250, 340 260"/>
-  <path id="p2" class="wire" d="M180 238 C 250 238, 290 258, 340 262"/>
-  <path id="p3" class="wire" d="M180 338 C 260 338, 290 272, 340 266"/>
-  <path id="up" class="wire" d="M360 266 L 440 266"/>
-  <path id="r1" fill="none" d="M180 138 C 260 138, 290 250, 340 260 L 360 266 L 440 266"/>
-  <path id="r2" fill="none" d="M180 238 C 250 238, 290 258, 340 262 L 360 266 L 440 266"/>
-  <path id="r3" fill="none" d="M180 338 C 260 338, 290 272, 340 266 L 360 266 L 440 266"/>
+  <path id="p1" class="wire" d="M180 138 C 270 138, 290 266, 350 266"/>
+  <path id="p2" class="wire" d="M180 238 C 260 238, 290 266, 350 266"/>
+  <path id="p3" class="wire" d="M180 338 C 270 338, 290 266, 350 266"/>
+  <path id="up" class="wire" d="M350 266 L 440 266"/>
+  <path id="r1" fill="none" d="M180 138 C 270 138, 290 266, 350 266 L 440 266"/>
+  <path id="r2" fill="none" d="M180 238 C 260 238, 290 266, 350 266 L 440 266"/>
+  <path id="r3" fill="none" d="M180 338 C 270 338, 290 266, 350 266 L 440 266"/>
 
   <!-- bridge -->
   <rect x="440" y="210" width="230" height="112" rx="8" class="box"/>
@@ -80,6 +83,9 @@
     <text x="85" y="74" text-anchor="middle" class="s">Measurement ltl</text>
   </g>
   <path id="gf" class="wire" d="M925 266 H 1010"/>
+  <path id="tb" fill="none" d="M440 266 H 670"/>
+  <path id="ti" fill="none" d="M755 266 H 925"/>
+  <path id="tg" fill="none" d="M1010 266 H 1050"/>
 
   <!-- grafana -->
   <rect x="1010" y="210" width="150" height="112" rx="8" class="box"/>
@@ -87,79 +93,128 @@
   <path class="draw" d="M1024 300 l14 -10 l14 4 l14 -14 l14 6 l14 -12 l14 8 l14 -10 l16 2" fill="none" stroke="#59f0a8" stroke-width="2.5"/>
 
   <!-- moving packets -->
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.40;.60;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.40;.60;1" calcMode="linear"><mpath href="#r1"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.60;.68;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.60;.68;1" calcMode="linear"><mpath href="#tb"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.68;.78;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.68;.78;1" calcMode="linear"><mpath href="#i"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.78;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.78;.84;1" calcMode="linear"><mpath href="#ti"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.84;.94;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.84;.94;1" calcMode="linear"><mpath href="#gf"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.94;.99;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.94;.99;1" calcMode="linear"><mpath href="#tg"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.64;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.64;.84;1" calcMode="linear"><mpath href="#r1"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.40;.60;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.40;.60;1" calcMode="linear"><mpath href="#r2"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.60;.68;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.60;.68;1" calcMode="linear"><mpath href="#tb"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.68;.78;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.68;.78;1" calcMode="linear"><mpath href="#i"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.78;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.78;.84;1" calcMode="linear"><mpath href="#ti"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.84;.94;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.84;.94;1" calcMode="linear"><mpath href="#gf"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.94;.99;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.94;.99;1" calcMode="linear"><mpath href="#tg"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.64;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.64;.84;1" calcMode="linear"><mpath href="#r2"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.40;.60;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.40;.60;1" calcMode="linear"><mpath href="#r3"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.60;.68;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.60;.68;1" calcMode="linear"><mpath href="#tb"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.68;.78;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.68;.78;1" calcMode="linear"><mpath href="#i"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.78;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.78;.84;1" calcMode="linear"><mpath href="#ti"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.84;.94;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.84;.94;1" calcMode="linear"><mpath href="#gf"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;0.3;0;0" keyTimes="0;.94;.99;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.94;.99;1" calcMode="linear"><mpath href="#tg"/></animateMotion></g>
+    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;.64;.84;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.64;.84;1" calcMode="linear"><mpath href="#r3"/></animateMotion></g>
   <g>
-    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">21.4 °C</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.50;.70;.701;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.50;.70;1" calcMode="linear"><mpath href="#r1"/></animateMotion></g>
-    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="0s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.74;.94;.941;1" calcMode="discrete"/><animateMotion dur="10s" begin="0s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.74;.94;1" calcMode="linear"><mpath href="#r1"/></animateMotion></g>
-    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">19.8 °C</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.50;.70;.701;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.50;.70;1" calcMode="linear"><mpath href="#r2"/></animateMotion></g>
-    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="-3.3s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.74;.94;.941;1" calcMode="discrete"/><animateMotion dur="10s" begin="-3.3s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.74;.94;1" calcMode="linear"><mpath href="#r2"/></animateMotion></g>
-    <g opacity="0"><circle r="5" fill="#ffd166" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd166" fill-opacity=".7">24.0 °C</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.50;.70;.701;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.50;.70;1" calcMode="linear"><mpath href="#r3"/></animateMotion></g>
-    <g opacity="0"><circle r="5" fill="#59f0a8" filter="url(#glow)"/><text y="-13" text-anchor="middle" font-size="12" font-weight="700" fill="#59f0a8" fill-opacity=".7">OK</text><animate attributeName="opacity" dur="10s" begin="-6.6s" repeatCount="indefinite" values="0;1;1;0;0" keyTimes="0;.74;.94;.941;1" calcMode="discrete"/><animateMotion dur="10s" begin="-6.6s" repeatCount="indefinite" keyPoints="1;1;0;0" keyTimes="0;.74;.94;1" calcMode="linear"><mpath href="#r3"/></animateMotion></g>
   </g>
   <g filter="url(#glow)">
-    <circle r="5" fill="#ffd166"><animateMotion dur="1.6s" begin=".8s" repeatCount="indefinite"><mpath href="#i"/></animateMotion></circle>
-    <circle r="5" fill="#ffd166"><animateMotion dur="1.6s" begin="1.6s" repeatCount="indefinite"><mpath href="#gf"/></animateMotion></circle>
+  </g>
   </g>
 
-  <!-- title block -->
-  <g transform="translate(620,372)">
-    <rect width="540" height="70" fill="none" stroke="#7fd1ff" stroke-width="1.2"/>
-    <path d="M0 35 H540 M130 0 V70" stroke="#7fd1ff" stroke-width="1"/>
-    <text x="10" y="22" class="s">Datagram</text><text x="10" y="58" class="s">Sleep current</text>
-    <text x="142" y="22" class="t" style="font-size:12px">room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel</text><text x="142" y="58" class="t" style="font-size:12px">35 nA (TPL5111)</text>
-  </g>
 
   <g>
-      <!-- one wake of one sensor: not to scale -->
-    <text x="40" y="476" class="s" style="letter-spacing:.06em">ONE WAKE OF ONE SENSOR · NOT TO SCALE</text>
-    <rect x="40.0" y="488" width="300.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.2679"/></rect>
+    <!-- one wake of one sensor, to scale, with detail A -->
+    <text x="40" y="476" class="s" style="letter-spacing:.06em">ONE WAKE OF ONE SENSOR · TO SCALE · ONE CYCLE ≈ 301 S</text>
+    <polygon points="597.58,522 602.42,522 1170,592 30,592" fill="#7fd1ff" fill-opacity=".05"/>
+    <path d="M597.58 522 L30 592 M602.42 522 L1170 592" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="6 4" fill="none"/>
+    <rect x="40.00" y="488" width="557.58" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"/>
     <text x="50.0" y="509" class="t" style="font-size:12.5px">Asleep · power cut · 35 nA</text>
-    <text x="50.0" y="540" class="s" style="font-size:11px">TPL5111 timer wakes the board</text>
-    <rect x="340.0" y="488" width="170.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.2679;0.4196"/></rect>
-    <text x="350.0" y="509" class="t" style="font-size:12.5px">Boot · battery check</text>
-    <text x="350.0" y="540" class="s" style="font-size:11px">low battery → stays off</text>
-    <rect x="510.0" y="488" width="250.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.4196;0.6429"/></rect>
-    <text x="520.0" y="509" class="t" style="font-size:12.5px">WiFi + SHT40 in parallel</text>
-    <text x="520.0" y="540" class="s" style="font-size:11px">learned access point, ~1.1 s</text>
-    <rect x="760.0" y="488" width="200.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.6429;0.8214"/></rect>
-    <text x="770.0" y="509" class="t" style="font-size:12.5px">UDP → OK</text>
-    <text x="770.0" y="540" class="s" style="font-size:11px">resend every 100 ms, ≤ 1.5 s</text>
-    <rect x="960.0" y="488" width="200.0" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="8s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.8214"/></rect>
-    <text x="970.0" y="509" class="t" style="font-size:12.5px">DONE → power off</text>
-    <text x="970.0" y="540" class="s" style="font-size:11px">GPIO15 cuts the regulator</text>
-    <rect x="38.5" y="482" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="1120.0 0" dur="8s" repeatCount="indefinite"/></rect>
-      <!-- one wake of one sensor: to scale -->
-    <text x="40" y="588" class="s" style="letter-spacing:.06em">TO SCALE · ONE CYCLE ≈ 301 S</text>
-    <rect x="40.0" y="600" width="1115.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.9957"/></rect>
-    <text x="50.0" y="621" class="t" style="font-size:12.5px">Asleep · power cut · 35 nA · ≈ 300 s</text>
-    <rect x="1155.2" y="600" width="4.8" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="12s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.9957"/></rect>
-    <rect x="38.5" y="594" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="1120.0 0" dur="12s" repeatCount="indefinite"/></rect>
-    <circle cx="1157.6" cy="617" r="15" fill="none" stroke="#ffffff" stroke-width="1.2"/>
-    <text x="1127.6" y="592" class="h" style="font-size:13px" text-anchor="end">A</text>
-    <path d="M1140.6 597 L1146.6 606" stroke="#ffffff" stroke-width="1"/>
-    <circle cx="1157.6" cy="634" r="2.6" fill="#7fd1ff"/>
-    <path d="M1157.6 634 L900.0 664" stroke="#7fd1ff" stroke-width="1" fill="none"/>
-    <rect x="900.0" y="653" width="250.0" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
-    <text x="907.0" y="668" class="t" style="font-size:11.5px">Awake ≈ 1.3 s (0.4 %) → Detail A</text>
-      <!-- detail A -->
-    <rect x="28" y="690" width="784" height="104" fill="none" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="8 4 2 4"/>
-    <text x="40" y="704" class="s" style="letter-spacing:.06em">DETAIL A · AWAKE PHASE ≈ 1.3 S · SCALE ≈ 230 : 1 (TYPICAL VALUES)</text>
-    <rect x="40.0" y="716" width="70.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.30;0.06" keyTimes="0;0.0923"/></rect>
-    <rect x="110.2" y="716" width="643.1" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.0923;0.9385"/></rect>
-    <text x="120.2" y="737" class="t" style="font-size:12.5px">WiFi connect + SHT40 · ≈ 1.10 s</text>
-    <rect x="753.2" y="716" width="29.2" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30;0.06" keyTimes="0;0.9385;0.9769"/></rect>
-    <rect x="782.5" y="716" width="17.5" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="4s" repeatCount="indefinite" calcMode="discrete" values="0.06;0.30" keyTimes="0;0.9769"/></rect>
-    <rect x="38.5" y="710" width="3" height="46" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" from="0 0" to="760.0 0" dur="4s" repeatCount="indefinite"/></rect>
-    <circle cx="75.1" cy="750" r="2.6" fill="#7fd1ff"/>
-    <path d="M75.1 750 L80.0 768" stroke="#7fd1ff" stroke-width="1" fill="none"/>
-    <rect x="80.0" y="757" width="208.3" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
-    <text x="87.0" y="772" class="t" style="font-size:11.5px">Boot · battery check ≈ 0.12 s</text>
-    <circle cx="767.8" cy="750" r="2.6" fill="#7fd1ff"/>
-    <path d="M767.8 750 L727.8 768" stroke="#7fd1ff" stroke-width="1" fill="none"/>
-    <rect x="599.9" y="757" width="127.9" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
-    <text x="606.9" y="772" class="t" style="font-size:11.5px">UDP → OK ≈ 0.05 s</text>
-    <circle cx="791.2" cy="716" r="2.6" fill="#7fd1ff"/>
-    <path d="M791.2 716 L831.2 700" stroke="#7fd1ff" stroke-width="1" fill="none"/>
-    <rect x="831.2" y="689" width="181.5" height="22" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"/>
-    <text x="838.2" y="704" class="t" style="font-size:11.5px">DONE → power off ≈ 0.03 s</text>
+    <rect x="597.58" y="488" width="4.83" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"/>
+    <rect x="602.42" y="488" width="557.58" height="34" fill="#7fd1ff" fill-opacity=".06" stroke="#7fd1ff" stroke-width="1.2"/>
+    <text x="636.4" y="509" class="t" style="font-size:12.5px">Asleep · until the next wake</text>
+    <rect x="300.0" y="545" width="600" height="19" fill="#0b1e33"/>
+    <text x="600.0" y="558" text-anchor="middle" class="s">DETAIL A · AWAKE ≈ 1.3 S (0.4 % OF THE CYCLE) · SCALE ≈ 230 : 1 · TYPICAL VALUES</text>
+    <rect x="30" y="592" width="1140" height="242" fill="none" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="8 4 2 4"/>
+    <rect x="40.0" y="708" width="120.6" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.0607;0.1416"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.0607;0.1416"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.0607;0.1416"/></rect>
+    <rect x="160.6" y="708" width="4.3" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.1416;0.1884"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1416;0.1884"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1416;0.1884"/></rect>
+    <rect x="164.9" y="738" width="7.2" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.1948;0.2436"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.2436"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.2436"/></rect>
+    <rect x="164.9" y="768" width="947.7" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.1948;0.8033"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.8033"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.8033"/></rect>
+    <rect x="1112.6" y="738" width="2.5" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.8033;0.8466"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8033;0.8466"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8033;0.8466"/></rect>
+    <rect x="1113.5" y="768" width="34.5" height="22" fill="#7fd1ff" fill-opacity=".08" stroke="#7fd1ff" stroke-width="1.2"><animate attributeName="fill-opacity" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values=".08;.4;.08" keyTimes="0;0.8495;0.9128"/><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8495;0.9128"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8495;0.9128"/></rect>
+    <path d="M164.9 719.0 H1147.9" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="2 4" fill="none"/>
+    <rect x="562.0" y="710.0" width="188.8" height="18" fill="#0b1e33"/>
+    <text x="656.4" y="723.0" text-anchor="middle" class="s" style="font-size:11.5px">ESP8266 · waits for WiFi</text>
+    <path d="M172.1 749.0 H1112.6" stroke="#7fd1ff" stroke-width="1" stroke-dasharray="2 4" fill="none"/>
+    <rect x="547.9" y="740.0" width="188.8" height="18" fill="#0b1e33"/>
+    <text x="642.3" y="753.0" text-anchor="middle" class="s" style="font-size:11.5px">SHT40 · holds the result</text>
+    <path d="M40.0 704 V794" stroke="#ffffff" stroke-width="1.5"/>
+    <path d="M1147.9 704 V794" stroke="#ffffff" stroke-width="1.5"/>
+    <path d="M40 802 H1160" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M40.0 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="40.0" y="821" text-anchor="middle" class="s" style="font-size:10.5px">0 ms</text>
+    <path d="M83.1 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M126.2 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M169.2 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M212.3 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="212.3" y="821" text-anchor="middle" class="s" style="font-size:10.5px">200 ms</text>
+    <path d="M255.4 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M298.5 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M341.5 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M384.6 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="384.6" y="821" text-anchor="middle" class="s" style="font-size:10.5px">400 ms</text>
+    <path d="M427.7 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M470.8 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M513.8 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M556.9 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="556.9" y="821" text-anchor="middle" class="s" style="font-size:10.5px">600 ms</text>
+    <path d="M600.0 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M643.1 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M686.2 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M729.2 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="729.2" y="821" text-anchor="middle" class="s" style="font-size:10.5px">800 ms</text>
+    <path d="M772.3 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M815.4 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M858.5 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M901.5 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="901.5" y="821" text-anchor="middle" class="s" style="font-size:10.5px">1000 ms</text>
+    <path d="M944.6 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M987.7 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M1030.8 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M1073.8 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <text x="1073.8" y="821" text-anchor="middle" class="s" style="font-size:10.5px">1200 ms</text>
+    <path d="M1116.9 802 v3" stroke="#7fd1ff" stroke-width="1"/>
+    <path d="M1160.0 802 v6" stroke="#7fd1ff" stroke-width="1"/>
+    <circle cx="41.0" cy="708" r="2.6" fill="#7fd1ff"/>
+    <path d="M41.0 708 V612 H47.0" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="47.0" y="602.0" width="319.6" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#3a2e0c;#0b1e33" keyTimes="0;0.0607"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#ffbf3c;#7fd1ff" keyTimes="0;0.0607"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="2;1" keyTimes="0;0.0607"/></rect>
+    <text x="55.0" y="616" class="t" style="font-size:11.5px">Power on · TPL5111 switches the regulator on</text>
+    <circle cx="100.3" cy="708" r="2.6" fill="#7fd1ff"/>
+    <path d="M100.3 708 V636 H106.3" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="106.3" y="626.0" width="223.0" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.0607;0.1416"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.0607;0.1416"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.0607;0.1416"/></rect>
+    <text x="114.3" y="640" class="t" style="font-size:11.5px">ROM boot + SDK init · ≈ 140 ms</text>
+    <circle cx="162.8" cy="708" r="2.6" fill="#7fd1ff"/>
+    <path d="M162.8 708 V660 H168.8" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="168.8" y="650.0" width="264.4" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.1416;0.1884"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1416;0.1884"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.1416;0.1884"/></rect>
+    <text x="176.8" y="664" class="t" style="font-size:11.5px">setup() + ADC battery check · ≈ 5 ms</text>
+    <circle cx="170.5" cy="738" r="2.6" fill="#7fd1ff"/>
+    <path d="M170.5 738 V684 H176.5" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="176.5" y="674.0" width="174.7" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.1948;0.2436"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.2436"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.1948;0.2436"/></rect>
+    <text x="184.5" y="688" class="t" style="font-size:11.5px">SHT40 measures · 8.3 ms</text>
+    <circle cx="638.8" cy="768" r="2.6" fill="#7fd1ff"/>
+    <path d="M638.8 768 V694.0" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="465.2" y="674.0" width="347.2" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.1948;0.8033"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.1948;0.8033"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.1948;0.8033"/></rect>
+    <text x="473.2" y="688" class="t" style="font-size:11.5px">WiFi connect to learned access point · ≈ 1100 ms</text>
+    <circle cx="1147.9" cy="708" r="2.6" fill="#7fd1ff"/>
+    <path d="M1147.9 708 V612 H1141.9" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="912.0" y="602.0" width="229.9" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.9382;0.9787"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.9382;0.9787"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.9382;0.9787"/></rect>
+    <text x="920.0" y="616" class="t" style="font-size:11.5px">DONE → power off · at ≈ 1290 ms</text>
+    <circle cx="1130.7" cy="768" r="2.6" fill="#7fd1ff"/>
+    <path d="M1130.7 768 V636 H1124.7" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="984.5" y="626.0" width="140.2" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.8495;0.9128"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8495;0.9128"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.8495;0.9128"/></rect>
+    <text x="992.5" y="640" class="t" style="font-size:11.5px">UDP → OK · ≈ 40 ms</text>
+    <circle cx="1113.0" cy="738" r="2.6" fill="#7fd1ff"/>
+    <path d="M1113.0 738 V660 H1107.0" stroke="#7fd1ff" stroke-width="1" fill="none"/>
+    <rect x="835.7" y="650.0" width="271.3" height="20" fill="#0b1e33" stroke="#7fd1ff" stroke-width="1"><animate attributeName="fill" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#0b1e33;#3a2e0c;#0b1e33" keyTimes="0;0.8033;0.8466"/><animate attributeName="stroke" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="#7fd1ff;#ffbf3c;#7fd1ff" keyTimes="0;0.8033;0.8466"/><animate attributeName="stroke-width" dur="24.70s" repeatCount="indefinite" calcMode="discrete" values="1;2;1" keyTimes="0;0.8033;0.8466"/></rect>
+    <text x="843.7" y="664" class="t" style="font-size:11.5px">Stored result read out (I²C) · ≈ 1 ms</text>
+    <rect x="38.5" y="700" width="3" height="98" rx="1.5" fill="#ffffff"><animateTransform attributeName="transform" type="translate" dur="24.70s" repeatCount="indefinite" calcMode="spline" values="0.00 0;0.00 0;14.00 0;108.77 0;122.77 0;122.77 0;125.63 0;128.50 0;128.50 0;142.50 0;1059.05 0;1073.05 0;1073.05 0;1081.88 0;1090.71 0;1090.71 0;1099.32 0;1107.94 0;1107.94 0;1113.97 0;1120.00 0" keyTimes="0.00000;0.06074;0.07693;0.13175;0.14795;0.18844;0.19576;0.20309;0.24358;0.25977;0.78994;0.80613;0.84662;0.85949;0.87235;0.91284;0.92554;0.93825;0.97874;0.98937;1.00000" keySplines="0 0 1 1;0.3333 0 0.6667 0.3333;0 0 1 1;0.3333 0.6667 0.6667 1;0 0 1 1;0.3333 0 0.6667 0.3333;0.3333 0.6667 0.6667 1;0 0 1 1;0.3333 0 0.6667 0.3333;0 0 1 1;0.3333 0.6667 0.6667 1;0 0 1 1;0.3333 0 0.6667 0.3333;0.3333 0.6667 0.6667 1;0 0 1 1;0.3333 0 0.6667 0.3333;0.3333 0.6667 0.6667 1;0 0 1 1;0.3333 0 0.6667 0.3333;0.3333 0.6667 0.6667 1"/></rect>
   </g>
 </svg>

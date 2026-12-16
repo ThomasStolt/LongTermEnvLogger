@@ -51,6 +51,10 @@ about 1.3 s, and writes the measurement to InfluxDB, where Grafana shows it. The
 setup. The bridge shown is the planned Go version; until it exists, `bridge/ltl_udp_bridge.py` does the job and
 still needs an MQTT broker before it sends the `OK`.
 
+Below the system, one wake of a sensor is drawn to scale: about 300 s asleep and about 1.3 s awake. Detail A
+enlarges the awake phase with its parallel steps (ESP8266, SHT40, WiFi). `images/architecture_wake.py` regenerates
+that part of the drawing.
+
 ---
 
 ## Hardware V5 (`kicad_5.0/`)
