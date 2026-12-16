@@ -14,12 +14,12 @@ s = s[:s.rindex('  <g>\n', 0, i)] + s[s.index('</svg>'):]
 
 CY, BG, AMB, AMB_BG = '#7fd1ff', '#0b1e33', '#ffbf3c', '#3a2e0c'
 X0, W, Y1, FT = 40, 1120, 488, 592
-TY = [612, 636, 660, 684]                       # callout tiers
-LY = {'esp': 708, 'sht': 738, 'wifi': 768}       # lanes
-LH, CH, CW = 22, 20, 6.9
-YA = LY['wifi'] + LH + 12                        # ms axis
-H = YA + 42
-s = re.sub(r'viewBox="0 0 1200 \d+" width="1200" height="\d+"', f'viewBox="0 0 1200 {H}" width="1200" height="{H}"', s)
+TY = [614, 646, 678, 710]                       # callout tiers
+LY = {'esp': 746, 'sht': 778, 'wifi': 810}       # lanes
+LH, CH, CW = 24, 26, 8.45
+YA = LY['wifi'] + LH + 14                        # ms axis
+H = YA + 50
+s = re.sub(r'viewBox="0 0 1200 \d+"', f'viewBox="0 0 1200 {H}"', s, count=1)
 s = re.sub(r'<rect width="1200" height="\d+"', f'<rect width="1200" height="{H}"', s)
 
 # ---- timing (ms) and motion ----
@@ -103,8 +103,8 @@ out += [f'<polygon points="{ml:.2f},{Y1 + 34} {mr:.2f},{Y1 + 34} {X0 + W + 10},{
 for x, w, lab in [(X0, half, 'Asleep · power cut · 35 nA'), (ml, awake, ''), (mr, half, 'Asleep · until the next wake')]:
     out.append(f'<rect x="{x:.2f}" y="{Y1}" width="{w:.2f}" height="34" fill="{CY}" fill-opacity=".06" stroke="{CY}" stroke-width="1.2"/>')
     if lab:
-        out.append(f'<text x="{x + (34 if x > ml else 10):.1f}" y="{Y1 + 21}" class="t" style="font-size:12.5px">{lab}</text>')
-out += [f'<rect x="{cx - 300:.1f}" y="545" width="600" height="19" fill="{BG}"/>',
+        out.append(f'<text x="{x + (34 if x > ml else 10):.1f}" y="{Y1 + 21}" class="t" style="font-size:16px">{lab}</text>')
+out += [f'<rect x="{cx - 390:.1f}" y="542" width="780" height="22" fill="{BG}"/>',
         f'<text x="{cx:.1f}" y="558" text-anchor="middle" class="s">DETAIL A · AWAKE ≈ 1.3 S (0.4 % OF THE CYCLE) · SCALE ≈ 230 : 1 · TYPICAL VALUES</text>',
         f'<rect x="{X0 - 10}" y="{FT}" width="{W + 20}" height="{H - FT - 10}" fill="none" stroke="{CY}" stroke-width="1" stroke-dasharray="8 4 2 4"/>']
 # lane blocks
@@ -119,8 +119,8 @@ for key, t0, t1, lane, _, _ in SECTIONS:
 def idle(lane, t0, t1, lab):
     y = LY[lane] + LH / 2; xm = (X(t0) + X(t1)) / 2
     return [f'<path d="M{X(t0):.1f} {y} H{X(t1):.1f}" stroke="{CY}" stroke-width="1" stroke-dasharray="2 4" fill="none"/>',
-            f'<rect x="{xm - len(lab) * 3.6 - 8:.1f}" y="{y - 9}" width="{len(lab) * 7.2 + 16:.1f}" height="18" fill="{BG}"/>',
-            f'<text x="{xm:.1f}" y="{y + 4}" text-anchor="middle" class="s" style="font-size:11.5px">{lab}</text>']
+            f'<rect x="{xm - len(lab) * 4.3 - 8:.1f}" y="{y - 11}" width="{len(lab) * 8.6 + 16:.1f}" height="22" fill="{BG}"/>',
+            f'<text x="{xm:.1f}" y="{y + 5}" text-anchor="middle" class="s" style="font-size:14px">{lab}</text>']
 
 
 out += idle('esp', ADC, UDP, 'ESP8266 · waits for WiFi') + idle('sht', SHT, CON, 'SHT40 · holds the result')
@@ -131,7 +131,7 @@ for tt in range(0, 1301, 50):
     x = X(tt)
     out.append(f'<path d="M{x:.1f} {YA} v{6 if tt % 100 == 0 else 3}" stroke="{CY}" stroke-width="1"/>')
     if tt % 200 == 0:
-        out.append(f'<text x="{x:.1f}" y="{YA + 19}" text-anchor="middle" class="s" style="font-size:10.5px">{tt} ms</text>')
+        out.append(f'<text x="{x:.1f}" y="{YA + 22}" text-anchor="middle" class="s" style="font-size:13.5px">{tt} ms</text>')
 
 
 def callout(key, tx, target_y, tier, side):
@@ -144,7 +144,7 @@ def callout(key, tx, target_y, tier, side):
             f'<path d="{lead}" stroke="{CY}" stroke-width="1" fill="none"/>',
             f'<rect x="{bx:.1f}" y="{y - CH / 2}" width="{w:.1f}" height="{CH}" fill="{BG}" stroke="{CY}" stroke-width="1">'
             + anim('fill', BG, AMB_BG, key) + anim('stroke', CY, AMB, key) + anim('stroke-width', '1', '2', key) + '</rect>',
-            f'<text x="{bx + 8:.1f}" y="{y + 4}" class="t" style="font-size:11.5px">{text}</text>']
+            f'<text x="{bx + 8:.1f}" y="{y + 5}" class="t" style="font-size:14px">{text}</text>']
 
 
 top = LY['esp']
