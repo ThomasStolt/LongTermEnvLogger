@@ -43,39 +43,39 @@
   <text x="40" y="440" class="s">ESP8266 · SHT40 · 18650 + solar</text>
 
   <!-- wifi -->
-  <g transform="translate(300,234)" fill="none" stroke="#7fd1ff" stroke-width="2.5" stroke-linecap="round">
+  <g transform="translate(350,234)" fill="none" stroke="#7fd1ff" stroke-width="2.5" stroke-linecap="round">
     <path d="M-26 -8 a37 37 0 0 1 52 0"/><path d="M-16 4 a22 22 0 0 1 32 0"/><circle cx="0" cy="16" r="3" fill="#7fd1ff"/>
   </g>
-  <text x="338" y="290" text-anchor="middle" class="s">school WiFi</text>
+  <text x="372" y="290" text-anchor="middle" class="s">school WiFi</text>
 
-  <path id="p1" class="wire" d="M180 138 C 240 138, 250 250, 290 260"/>
-  <path id="p2" class="wire" d="M180 238 C 230 238, 250 258, 290 262"/>
-  <path id="p3" class="wire" d="M180 338 C 240 338, 250 272, 290 266"/>
-  <path id="up" class="wire" d="M310 266 L 470 266"/>
-  <path id="r1" fill="none" d="M180 138 C 240 138, 250 250, 290 260 L 310 266 L 470 266"/>
-  <path id="r2" fill="none" d="M180 238 C 230 238, 250 258, 290 262 L 310 266 L 470 266"/>
-  <path id="r3" fill="none" d="M180 338 C 240 338, 250 272, 290 266 L 310 266 L 470 266"/>
+  <path id="p1" class="wire" d="M180 138 C 260 138, 290 250, 340 260"/>
+  <path id="p2" class="wire" d="M180 238 C 250 238, 290 258, 340 262"/>
+  <path id="p3" class="wire" d="M180 338 C 260 338, 290 272, 340 266"/>
+  <path id="up" class="wire" d="M360 266 L 440 266"/>
+  <path id="r1" fill="none" d="M180 138 C 260 138, 290 250, 340 260 L 360 266 L 440 266"/>
+  <path id="r2" fill="none" d="M180 238 C 250 238, 290 258, 340 262 L 360 266 L 440 266"/>
+  <path id="r3" fill="none" d="M180 338 C 260 338, 290 272, 340 266 L 360 266 L 440 266"/>
 
   <!-- bridge -->
-  <rect x="470" y="210" width="230" height="112" rx="8" class="box"/>
-  <text x="585" y="244" text-anchor="middle" class="h" style="font-size:16px">LTL BRIDGE</text>
-  <text x="585" y="268" text-anchor="middle" class="t">single Go binary</text>
-  <text x="585" y="292" text-anchor="middle" class="s">UDP :1885 · answers OK at once</text>
+  <rect x="440" y="210" width="230" height="112" rx="8" class="box"/>
+  <text x="555" y="244" text-anchor="middle" class="h" style="font-size:16px">LTL BRIDGE</text>
+  <text x="555" y="268" text-anchor="middle" class="t">single Go binary</text>
+  <text x="555" y="292" text-anchor="middle" class="s">UDP :1885 · answers OK at once</text>
 
   <!-- fan out -->
-  <path id="i" class="wire" d="M700 266 H 820"/>
-  <g transform="translate(820,222)">
+  <path id="i" class="wire" d="M670 266 H 755"/>
+  <g transform="translate(755,222)">
     <path d="M0 14 v62 a85 14 0 0 0 170 0 v-62" class="box"/>
     <ellipse cx="85" cy="14" rx="85" ry="14" class="box"/>
     <text x="85" y="54" text-anchor="middle" class="h" style="font-size:15px">INFLUXDB 2</text>
     <text x="85" y="74" text-anchor="middle" class="s">measurement ltl</text>
   </g>
-  <path id="gf" class="wire" d="M990 266 H 1020"/>
+  <path id="gf" class="wire" d="M925 266 H 1010"/>
 
   <!-- grafana -->
-  <rect x="1020" y="210" width="150" height="100" rx="8" class="box"/>
-  <text x="1095" y="234" text-anchor="middle" class="h" style="font-size:15px">GRAFANA</text>
-  <path class="draw" d="M1034 292 l14 -10 l14 4 l14 -14 l14 6 l14 -12 l14 8 l14 -10 l16 2" fill="none" stroke="#59f0a8" stroke-width="2.5"/>
+  <rect x="1010" y="210" width="150" height="112" rx="8" class="box"/>
+  <text x="1085" y="240" text-anchor="middle" class="h" style="font-size:15px">GRAFANA</text>
+  <path class="draw" d="M1024 300 l14 -10 l14 4 l14 -14 l14 6 l14 -12 l14 8 l14 -10 l16 2" fill="none" stroke="#59f0a8" stroke-width="2.5"/>
 
   <!-- moving packets -->
   <g>
