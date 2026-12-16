@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 898" width="100%" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 898" width="1200" height="898" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
   <title>LongTermEnvLogger architecture: blueprint</title>
   <defs>
     <pattern id="g" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#1d3a5c" stroke-width="1"/></pattern>

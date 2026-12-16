@@ -19,7 +19,7 @@ LY = {'esp': 746, 'sht': 778, 'wifi': 810}       # lanes
 LH, CH, CW = 24, 26, 8.45
 YA = LY['wifi'] + LH + 14                        # ms axis
 H = YA + 50
-s = re.sub(r'viewBox="0 0 1200 \d+"', f'viewBox="0 0 1200 {H}"', s, count=1)
+s = re.sub(r'viewBox="0 0 1200 \d+" width="1200" height="\d+"', f'viewBox="0 0 1200 {H}" width="1200" height="{H}"', s, count=1)
 s = re.sub(r'<rect width="1200" height="\d+"', f'<rect width="1200" height="{H}"', s)
 
 # ---- timing (ms) and motion ----
