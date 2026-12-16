@@ -12,6 +12,7 @@
     </g>
   </defs>
   <style>
+    :root { background: #000; }   /* opened on its own, the page around the drawing is black */
     .t { fill: #cfe9ff; font-size: 17px; }
     .s { fill: #7fa8cc; font-size: 14.5px; }
     .h { fill: #ffffff; font-size: 21px; font-weight: 700; letter-spacing: .04em; }
