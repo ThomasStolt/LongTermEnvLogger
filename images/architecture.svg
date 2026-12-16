@@ -43,10 +43,10 @@
   <text x="40" y="440" class="s">ESP8266 · SHT40 · 18650 + solar</text>
 
   <!-- wifi -->
-  <g transform="translate(300,260)" fill="none" stroke="#7fd1ff" stroke-width="2.5" stroke-linecap="round">
+  <g transform="translate(300,234)" fill="none" stroke="#7fd1ff" stroke-width="2.5" stroke-linecap="round">
     <path d="M-26 -8 a37 37 0 0 1 52 0"/><path d="M-16 4 a22 22 0 0 1 32 0"/><circle cx="0" cy="16" r="3" fill="#7fd1ff"/>
   </g>
-  <text x="300" y="306" text-anchor="middle" class="s">school WiFi</text>
+  <text x="338" y="290" text-anchor="middle" class="s">school WiFi</text>
 
   <path id="p1" class="wire" d="M180 138 C 240 138, 250 250, 290 260"/>
   <path id="p2" class="wire" d="M180 238 C 230 238, 250 258, 290 262"/>
@@ -61,7 +61,6 @@
   <text x="585" y="244" text-anchor="middle" class="h" style="font-size:16px">LTL BRIDGE</text>
   <text x="585" y="268" text-anchor="middle" class="t">single Go binary</text>
   <text x="585" y="292" text-anchor="middle" class="s">UDP :1885 · answers OK at once</text>
-  <text x="390" y="290" text-anchor="middle" class="s">UDP :1885</text>
 
   <!-- fan out -->
   <path id="i" class="wire" d="M700 266 H 820"/>
