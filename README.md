@@ -472,7 +472,7 @@ of the rollout reports another version, an RSSI better than −75 dBm and a batt
 (`-update-min-adc`), the bridge answers `OK;UPDATE` (at most 5 sensors at once, 1 per access point). The sensor
 fetches `/fw/<room>.bin`, checks the signature, installs it and restarts; the next datagram shows the new
 version. After 3 attempts a room gets no more offers, and two failures within one wave halt the rollout
-(`--rollout all` resumes it). Every step is logged in the InfluxDB measurement `ltl_ota`.
+(`--rollout all` resumes it; if the canary failed, fix the firmware and release again with `--rooms`). Every step is logged in the InfluxDB measurement `ltl_ota`.
 
 Images are signed: `code/LTL_sensor/public.key` is compiled into the firmware, and the sensor accepts only images
 signed with the matching `code/LTL_sensor/private.key`. The private key is gitignored and must never be committed;
@@ -493,7 +493,8 @@ python3 tool/ota_publish.py --credentials credentials_<site>.h --room 247 --debu
 
 Test a new firmware on one sensor before rolling it out to a whole building: an image that cannot connect can
 only be replaced with the programming cable. (The Python bridge, kept for a rollback, serves `fw/all.bin` or
-`fw/<room>.bin` from its `--fw-dir` instead.)
+`fw/<room>.bin` from its `--fw-dir` instead; `--build-only` writes `ltl.bin`/`ltl.version`, which must be renamed
+to `all.bin`/`all.version` for it.)
 
 ### Lost measurements on enterprise WiFi
 

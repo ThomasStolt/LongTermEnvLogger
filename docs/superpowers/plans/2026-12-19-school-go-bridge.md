@@ -822,6 +822,16 @@ Expected: binary 755, `public.key` present, `disabled`, the flag help.
 
 ### Task 7: Switch the school to `ltl-bridge`, copy the history, verify
 
+- [ ] **Step 0: Every room already sends 10 fields (Claude, one wake cycle)**
+
+The Go bridge does not answer datagrams with fewer fields, so a sensor on old firmware would go silent at the switch.
+
+```bash
+ssh $SCHOOL 'timeout 660 mosquitto_sub -t "sensor/fw/#" -v'
+```
+
+Expected: a line for every room (`sensor/fw/101 ...`, `sensor/fw/247 ...`). If a room is missing: do not switch.
+
 - [ ] **Step 1: Stop the Python bridge (Claude)**
 
 ```bash
@@ -873,7 +883,8 @@ ssh -t $SCHOOL 'sudo sh -c ". /etc/ltl/bridge.env && curl -sf -H \"Authorization
 ```
 
 Expected: `written`. Check with the query from Step 3 and `range(start: 0)` plus `|> count()`: the number per room
-is the converted lines plus the wakes since the switch.
+is the converted lines plus the wakes since the switch. Before writing, compare the line count per room with the
+number of wakes expected (about 12 per hour since the room's first point).
 
 - [ ] **Step 6: Rollback (only if needed)**
 
@@ -913,7 +924,7 @@ history for a rollback.
 - [ ] **Step 4: First update through Go (only with the user's go-ahead)**
 
 ```bash
-python3 tool/ota_publish.py --credentials credentials_school.h --bridge http://<school-server>:8266 \
+/opt/homebrew/opt/python@3.14/bin/python3.14 tool/ota_publish.py --credentials credentials_school.h --bridge http://<school-server>:8266 \
   --admin-token-file ~/.config/ltl/school-admin.token --rooms 247
 ```
 
