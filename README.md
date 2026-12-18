@@ -138,8 +138,8 @@ That is 42 solder joints per board. The battery holder BT1 needs a lot of heat a
 
 Same order settings as V5. Neither board has been manufactured yet.
 
-**Housing:** the V5 housing in `case/` does not fit V6 or V6.S (sensor, buttons and UART socket are in new
-places). A new housing will be designed around these boards.
+**Housing:** V6 and V6.S use the V6 housing in `case/` (see [Housing](#housing-case)); the V5 housing does not
+fit them.
 
 **LoRa:** `kicad_6.L/` holds a draft of a LoRaWAN version (V6.L, RAK3172 module). It is on hold until V6 and V6.S
 have been tested.
@@ -148,27 +148,53 @@ have been tested.
 
 ## Housing (`case/`)
 
+### V6 housing (boards V6, V6.S; V6.L with a switch)
+
+Three printed parts, all printed flat without supports (PETG recommended; PLA softens in window sun). Not test
+printed yet.
+
+| File | Part |
+|---|---|
+| `ltl_v6_base.stl` | Housing. Two ribs go through the board's island slots and wall off the sensor chamber: air comes in through 12 rectangular holes (2 × 3 mm) in the bottom wall and leaves through 4 round holes (Ø 2.5 mm) in the lid above the SHT40 |
+| `ltl_v6_lid.stl` | Lid with the panel channel, the window for the 50 × 50 mm solar panel and a pin hole to press WAKE |
+| `ltl_v6_plate.stl` | Wall plate. The housing hangs on four studs; the wall screws are hidden behind it |
+
+**Solar panel:** the panel slides into a channel on the inside of the lid, from the lid's top edge. A 1.2 mm
+shelf holds it along both long edges and the closed end; above the shelf the lip grows at 45°, so the lid prints
+face down without supports. Over the 18650 the rails are cut away and the cell backs the panel (1.2 mm gap).
+When the lid sits on the base, the base's top wall closes the channel mouth, so the panel is held on all four
+edges against being pushed in or out, without glue. The channel is `panel_t` + 0.3 mm deep (set to 2.65 mm,
+measured); a slit in the end shelf, `joint_w` wide, clears the thicker solder joints in the middle of the leading
+edge. Slide the panel in with the joint side first.
+
+Hardware:
+- 5 × M3 heat-set inserts, 5.7 mm long, for a Ø 4.0 mm hole: four go into the base standoffs, one into the lock
+  boss from outside the bottom wall
+- 4 × M3×35 countersunk (lid → board → inserts; they also clamp the board)
+- 1 × M3×10 cylinder head (locks the housing on the plate from below)
+- 2 × 4 mm countersunk wood screws (e.g. 4 × 30) with 6 mm wall plugs for the plate (holes 40 mm apart)
+
+Size 101 × 76 × 38 mm (the standoffs are 1 mm taller than on V5 to make room for the lock insert under the
+board).
+
+Assembly: press the five inserts in with a soldering iron and an insert tip, screw the plate to the wall, put the
+board into the base, slide the panel into the lid and plug it into J3, fit the lid with the four M3×35, hang the
+housing on the plate and slide it down 6 mm, then fit the M3×10.
+
+The model is parametric: open `case/ltl_v6_case.scad` in OpenSCAD, set `panel_t`, then export, e.g.
+`openscad -D 'PART="lid"' -o ltl_v6_lid.stl ltl_v6_case.scad`. Add `-D 'BOARD="V6.L"'` for the LoRa board
+V6.L: same shell, plate and panel channel, but the base and lid get its ribs, standoffs, WAKE hole and battery
+position. No V6.L STLs are exported yet.
+
+### V5 housing
+
 ![Housing exploded](<images/LTL V5 Case - exploded.png>)
 
 ![Housing parts](<images/LTL V5 Case - parts.png>)
 
-Three printed parts, all printed flat without supports (PETG recommended; PLA softens in window sun):
-
-| File | Part |
-|---|---|
-| `ltl_v5_base.stl` | Housing. Two ribs go through the board's island slots and wall off a separate sensor chamber with its own vents (in at the bottom, out through the lid) |
-| `ltl_v5_lid.stl` | Lid with a window for the 50 × 50 mm solar panel and a pin hole to press WAKE |
-| `ltl_v5_plate.stl` | Wall plate. The housing hangs on four studs; the wall screws are hidden behind it |
-
-Hardware: 4 × M3×35 countersunk (lid → board → base, they also clamp the board), 1 × M3×12 (locks the housing
-on the plate from below), 2 × 4 mm countersunk wood screws (e.g. 4 × 30) with 6 mm wall plugs for the plate
-(holes 40 mm apart).
-
-Assembly: screw the plate to the wall, put the board into the base, glue the panel into the lid and plug it into
-J3, fit the lid with the four M3×35, hang the housing on the plate and slide it down 6 mm, then fit the M3×12.
-
-The model is parametric: open `case/ltl_v5_case.scad` in OpenSCAD and set `panel_t` to your panel's thickness
-(default 2.8 mm), then export, e.g. `openscad -D 'PART="lid"' -o ltl_v5_lid.stl ltl_v5_case.scad`.
+For board V5 only: `ltl_v5_base.stl`, `ltl_v5_lid.stl`, `ltl_v5_plate.stl` from `case/ltl_v5_case.scad`.
+Hardware: 4 × M3×35 countersunk (self-tapping into the base standoffs), 1 × M3×12 (locks the housing on the
+plate), 2 × 4 mm countersunk wood screws with 6 mm wall plugs. The panel is glued into the lid.
 
 ---
 
@@ -320,12 +346,15 @@ Sensors don't talk MQTT any more. They send one UDP datagram (port 1885) to the 
 | `sensor/hum/<room>` | %RH, 1 decimal (missing if the SHT40 read failed) |
 | `sensor/volt/<room>` | battery ADC value (0–1023) |
 | `sensor/awake/<room>` | ms from boot until the datagram that got through was sent (about 1.3 s with the learned access point; more if the network was slow to pass data) |
-| `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect, 2 = learned AP was below −75 dBm, so the sensor connected normally to look for a better one (once per weak AP) |
+| `sensor/pinned/<room>` | 1 = learned AP worked, 0 = fell back to a normal connect, 2 = learned AP was below −75 dBm, so the sensor connected normally to look for a better one (once per weak AP); +10 = the static IP had to be set again after connecting; +20 = only the second send round (fresh connection) got through |
 | `sensor/rssi/<room>` | WiFi signal strength in dBm (e.g. −67); below about −80 the link gets unreliable |
 | `sensor/bssid/<room>` | access point the sensor is connected to (e.g. `F0:9F:C2:A1:B2:C3`) |
 | `sensor/channel/<room>` | its WiFi channel (1–14) |
+| `sensor/fw/<room>` | firmware version (UTC build time, e.g. `261218-2034`) |
 
-The bridge answers `OK`; until it arrives the sensor resends every 100 ms, for up to 1.5 s, and then switches off anyway.
+The bridge answers `OK` (or `OK;UPDATE`, see [Over-the-air updates](#over-the-air-updates)). Until it arrives
+the sensor resends every 100 ms for up to 1.5 s. If nothing comes back, it connects to the access point again and
+sends a second round for up to 1.5 s, then switches off anyway. Every bridge log line starts with the UTC time.
 
 ```bash
 pip install paho-mqtt
@@ -348,6 +377,51 @@ With `--influx-url` the bridge also writes each datagram to InfluxDB 2 as one po
 `ltl` (tag `room`, fields `temp`, `hum`, `volt`, `awake`, `pinned`, `rssi`, `bssid` (text), `channel`). The write token comes from
 `INFLUX_TOKEN` (here: `/etc/ltl/bridge.env`, readable by root only). Leave the three options out to
 publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x and Python 3.9+.
+
+### Over-the-air updates
+
+Sensors are updated over WiFi, the housing stays closed. The bridge also serves firmware images over HTTP
+(port 8266) from its `fw/` directory (`--fw-dir`, default `bridge/fw/` next to the script):
+
+- `all.bin` + `all.version`: the site image for every sensor of this bridge
+- `<room>.bin` + `<room>.version`: an image for one room only; it wins over `all.*` (test a new firmware on one
+  sensor first)
+
+When a datagram's firmware version differs from the image for that room, the bridge answers `OK;UPDATE`. The sensor
+then fetches `/fw/<room>.bin` (the bridge serves it only to the IP that belongs to that room), checks the
+signature, installs it and restarts; the next datagram shows the new version in `sensor/fw/<room>`. If the
+download or the signature check fails, the sensor simply tries again on its next wake.
+
+Images are signed: `code/LTL_sensor/public.key` is compiled into the firmware, and the sensor accepts only images
+signed with the matching `code/LTL_sensor/private.key`. The private key is gitignored and must never be committed;
+keep a backup outside the repository. Without it, sensors can only be updated with the programming cable.
+
+The room number is kept in the sensor's flash: the first cable flash stores it, so one site image fits every
+sensor of a site. Build and publish with:
+
+```bash
+python3 tool/ota_publish.py --credentials credentials_<site>.h --host user@bridge-host               # site image
+python3 tool/ota_publish.py --credentials credentials_<site>.h --host user@bridge-host --room 247    # one room
+python3 tool/ota_publish.py --credentials credentials_<site>.h --room 247 --debug --build-only out/  # cable build with UART output
+```
+
+Publishing a site image removes the single-room images. Test a new firmware on one sensor before publishing it to
+a whole building: an image that cannot connect can only be replaced with the programming cable.
+
+### Lost measurements on enterprise WiFi
+
+Many managed WiFi networks switch off the old 802.11b rates (minimum bitrate 12 Mbps on 2.4 GHz). The ESP8266's
+rate control falls back to 5.5, 2 and 1 Mbps when it is unsure of the link, and such access points ignore those
+frames. The sensor then looks connected (association, WPA handshake and disconnect all get through, because they
+are sent at the access point's basic rate), but none of its data arrives. In one building this lost about 85 % of
+all measurements, at home about 1 %.
+
+The firmware therefore sends its data at a fixed 12 Mbps (an OFDM rate every 802.11g/n access point supports).
+If that round gets no reply, it reconnects and sends once more with the SDK's own rate control. Result on the
+affected sensor: every wake arrived, almost all of them in the first round with the usual 1.2 s awake.
+
+If a site still loses measurements, look at the access point's event log for the sensor's MAC address: does the
+access point learn the sensor's IP address in the sessions whose data is lost?
 
 ### Measuring the Wake Time
 

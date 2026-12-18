@@ -93,6 +93,13 @@ def test_substitute_room_number_range():
         assert f"/*ROOM_NUMBER*/{room}" in result
 
 
+def test_substitute_firmware_version():
+    real = (Path(__file__).resolve().parents[2] / "code" / "LTL_sensor" / "LTL_sensor.ino").read_text()
+    result = substitute_template(real, room_number=101, fw_version="261218-1405")
+    assert 'const char fwVersion[] = /*FW_VERSION*/"261218-1405";' in result
+    assert "/*ROOM_NUMBER*/101;" in result
+
+
 # ── CSV handler and credentials finder tests ──────────────────────────────────
 
 def test_find_credentials_files(tmp_path):

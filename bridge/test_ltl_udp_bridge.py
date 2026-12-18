@@ -1,4 +1,4 @@
-from ltl_udp_bridge import line_protocol, parse_datagram
+from ltl_udp_bridge import image_for, line_protocol, parse_datagram, reply
 
 
 def test_full_datagram():
@@ -27,7 +27,7 @@ def test_sensor_read_failed_skips_temp_and_hum():
 def test_malformed_datagrams_rejected():
     for bad in (b"", b"101;21.4;45;712;380", b"0;1;1;700;1;1", b"255;1;1;700;1;1", b"101;1;1;700;1;1;7",
                 b"101;1;1;700;1;1;-67;9", b"101;1;1;700;1;1;-67;F09FC2A1B2;6", b"101;1;1;700;1;1;-67;F09FC2A1B2XX;6",
-                b"101;1;1;700;1;1;-67;F09FC2A1B2C3;0", b"101;1;1;700;1;1;-67;F09FC2A1B2C3;6;1",
+                b"101;1;1;700;1;1;-67;F09FC2A1B2C3;0", b"101;1;1;700;1;1;-67;F09FC2A1B2C3;6;1;1",
                 b"101;x;45;712;380;1", b"101;21;45;2000;380;1", b"101;21;45;712;380;3", b"\xff\xfe"):
         assert parse_datagram(bad) is None, bad
 
@@ -43,3 +43,34 @@ def test_line_protocol_for_influxdb():
 def test_pinned_ip_repaired_accepted():
     assert ("sensor/pinned/101", "11") in parse_datagram(b"101;21.43;45.2;712;380;11;-67;F09FC2A1B2C3;6")
     assert parse_datagram(b"101;21.43;45.2;712;380;3;-67;F09FC2A1B2C3;6") is None
+
+
+def test_firmware_version_published_and_update_offered(tmp_path):
+    msgs = parse_datagram(b"101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6;261218-1405")
+    assert ("sensor/fw/101", "261218-1405") in msgs
+    assert reply(msgs, tmp_path) == b"OK"                      # nothing published
+    (tmp_path / "101.version").write_text("261218-1405\n")
+    (tmp_path / "101.bin").write_bytes(b"x")
+    assert reply(msgs, tmp_path) == b"OK"                      # already on that version
+    (tmp_path / "101.version").write_text("261219-0900\n")
+    assert reply(msgs, tmp_path) == b"OK;UPDATE"
+    old = parse_datagram(b"101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6")
+    assert reply(old, tmp_path) == b"OK"                       # no version field: cannot update
+    assert parse_datagram(b"101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6;bad version") is None
+
+
+def test_pinned_after_announcement_accepted():
+    for pinned in ("20", "21", "32"):
+        assert parse_datagram(f"101;21;45;712;380;{pinned};-67".encode()) is not None
+    assert parse_datagram(b"101;21;45;712;380;40;-67") is None
+
+
+def test_site_image_and_room_override(tmp_path):
+    msgs = parse_datagram(b"101;21.43;45.2;712;380;1;-67;F09FC2A1B2C3;6;261218-1405")
+    (tmp_path / "all.version").write_text("261219-0900\n")
+    (tmp_path / "all.bin").write_bytes(b"x")
+    assert reply(msgs, tmp_path) == b"OK;UPDATE"                # site image for every room
+    (tmp_path / "101.version").write_text("261218-1405\n")
+    (tmp_path / "101.bin").write_bytes(b"y")
+    assert reply(msgs, tmp_path) == b"OK"                       # room file wins: already on it
+    assert image_for(102, tmp_path) == (tmp_path / "all.bin", "261219-0900")

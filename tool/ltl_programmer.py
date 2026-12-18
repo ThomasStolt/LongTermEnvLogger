@@ -11,7 +11,7 @@ import sys
 import tempfile
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 import serial
@@ -92,10 +92,23 @@ def parse_serial_output(lines: list) -> dict:
     return result
 
 
-def substitute_template(content: str, room_number: int) -> str:
+def firmware_version() -> str:
+    """Build time in UTC, e.g. 261218-1405: every build reports its own version, which the bridge compares."""
+    return datetime.now(timezone.utc).strftime("%y%m%d-%H%M")
+
+
+def substitute_template(content: str, room_number: int, fw_version: str = "dev") -> str:
     """Apply placeholder substitutions to LTL_sensor.ino content.
     The access point is not baked in: the sensor learns it on its first wake in the room."""
+    content = re.sub(r'/\*FW_VERSION\*/"[^"]*"', f'/*FW_VERSION*/"{fw_version}"', content)
     return re.sub(r"/\*ROOM_NUMBER\*/\d+", f"/*ROOM_NUMBER*/{room_number}", content)
+
+
+def copy_signing_keys(sketch_dir: Path) -> None:
+    """The ESP8266 build signs the image and enables signature checks for OTA when the keys sit beside the .ino."""
+    for key in ("public.key", "private.key"):
+        if (SENSOR_SKETCH.parent / key).is_file():
+            shutil.copy(SENSOR_SKETCH.parent / key, sketch_dir / key)
 
 
 def find_credentials_files(project_root: Path) -> list:
@@ -1930,7 +1943,8 @@ class LTLProgrammerApp(App):
         self._log(f"[green]✓ Room: {room_number}[/green]")
 
         # ── Phase 2: build production firmware content ────────────────────────
-        final_content = substitute_template(SENSOR_SKETCH.read_text(), room_number=room_number)
+        final_content = substitute_template(SENSOR_SKETCH.read_text(), room_number=room_number,
+                                            fw_version=firmware_version())
 
         with tempfile.TemporaryDirectory() as tmpdir_name:
             tmpdir = Path(tmpdir_name)
@@ -1938,6 +1952,7 @@ class LTLProgrammerApp(App):
             sketch_dir.mkdir()
             (sketch_dir / "LTL_sensor.ino").write_text(final_content)
             shutil.copy(cred_path, sketch_dir / "credentials.h")
+            copy_signing_keys(sketch_dir)
 
             # ── Compile production firmware IN BACKGROUND while user prepares hardware ──
             self._log("[yellow]► Compiling production firmware in background...[/yellow]")

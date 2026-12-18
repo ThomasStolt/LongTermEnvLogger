@@ -8,3 +8,18 @@ tool/sensors_*.csv
 kicad_5.0/kicad_5.0-backups/
 kicad_5.0/.history/
 kicad_5.0/*.kicad_prl
+
+# school-specific Grafana scripts (dashboard/datasource ids): never commit
+grafana/
+
+# OTA signing key: never commit (backup in ~/.config/ltl/ota-private.key)
+code/LTL_sensor/private.key
+# OTA images published by tool/ota_publish.py
+bridge/fw/
+
+# KiCad autosave/backup folders and local view settings (all board versions)
+kicad_*/.history/
+kicad_*/*-backups/
+kicad_*/*.kicad_prl
+kicad_*/fp-info-cache
+kicad_*/_autosave-*

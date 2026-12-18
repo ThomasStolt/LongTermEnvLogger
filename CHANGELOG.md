@@ -4,6 +4,16 @@
 
 ### Added
 
+- **Over-the-air updates** (`code/LTL_sensor/LTL_sensor.ino`, `bridge/ltl_udp_bridge.py`, `tool/ota_publish.py`):
+  the datagram carries the firmware version (`sensor/fw/<room>`); the bridge serves signed images over HTTP
+  (port 8266, only to the IP of that room) and answers `OK;UPDATE` when the version differs; the sensor fetches,
+  verifies (RSA signature, `code/LTL_sensor/public.key`) and installs it. `tool/ota_publish.py` builds a site image
+  (`all.bin`) or single-room images and copies them to the bridge. The private key is gitignored
+- **Room number in flash** — a cable flash stores the room once, so one site image fits all sensors of a site;
+  the bridge's MAC address is kept in flash as well and entered into the ARP table directly
+- **`tool/ltl_programmer.py`** — stamps the firmware version (UTC build time) and copies the signing keys
+- **`case/ltl_v6_case.scad`** — panel channel set to the measured 2.65 mm, with a slit for the solder joints in the
+  middle of the panel's leading edge
 - **`kicad_6.0/`** — board V6: V5 rearranged for mounting with the top edge pointing down. The SHT40 island sits
   right of the solar charger instead of between the buttons, the buttons form an evenly spaced group next to it,
   the UART socket moved to the left edge, the section frames on the silkscreen are gone. Routed fresh (26 signal
@@ -12,6 +22,11 @@
   the 100 µF capacitor and the solar socket are through-hole with enlarged holes and pads; JLCPCB files without
   those parts
 - **`kicad_6.L/`** — draft of a LoRaWAN version (RAK3172), on hold
+- **`case/ltl_v6_case.scad`** + STLs — housing V6 for boards V6 and V6.S (V6.L with `BOARD = "V6.L"`): sensor
+  chamber, buttons and lock screw moved for the new boards; M3 heat-set inserts in the base for the lid screws
+  and the lock screw; the solar panel slides into a channel in the lid that the base wall closes, so it is held on
+  all four edges without glue; sensor vents as rectangular and round holes instead of long slits. Not test
+  printed yet
 - **`README.md`** — V6 / V6.S section with the students' parts list and assembly notes
 - **`code/LTL_sensor/LTL_sensor.ino`**, **`bridge/ltl_udp_bridge.py`** — WiFi signal strength per room:
   RSSI (dBm) appended to the datagram and published as `sensor/rssi/<room>`; costs no extra radio
@@ -29,6 +44,12 @@
 
 ### Fixed
 
+- **`code/LTL_sensor/LTL_sensor.ino`** — most measurements were lost on WiFi networks that switch off the
+  802.11b rates (minimum bitrate 12 Mbps): the ESP's rate control fell back to 5.5/2/1 Mbps and the access points
+  ignored every data frame, while association and handshake still worked. Data is now sent at a fixed 12 Mbps; if
+  that gets no reply, the sensor reconnects and sends a second round with the normal rate control (`pinned` + 20).
+  Measured on the affected sensor: from about 35 % to 100 % of the wakes. The sensor also disconnects cleanly
+  before switching off
 - **`bridge/ltl_udp_bridge.py`** — starts on Raspberry Pi OS bullseye (Python 3.9, paho-mqtt 1.6)
 - **`tool/ltl_programmer.py`** — an aborted upload was reported as success (arduino-cli exits with 0 when
   esptool fails), leaving a board with damaged firmware that crash-loops with the blue LED on. The tool now
@@ -42,6 +63,7 @@
 
 ### Changed
 
+- **`bridge/ltl_udp_bridge.py`** — every log line starts with the UTC time
 - **`code/LTL_sensor/LTL_sensor.ino`** — `awake_ms` is the time of the attempt that reached the bridge, so
   `sensor/awake/<room>` shows per room how close a site's WiFi comes to the two timeouts (2 s connect, 1.5 s
   acknowledge). Compiled, not yet flashed to a board
