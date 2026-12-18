@@ -51,8 +51,8 @@ IPAddress subnet  ((_subnet_bits>>24)&0xFF, (_subnet_bits>>16)&0xFF,
                    (_subnet_bits>>8)&0xFF,   _subnet_bits&0xFF);
 IPAddress dns     (dns_a, dns_b, dns_c, dns_d);
 
-// Readings go as one UDP datagram to ltl_udp_bridge.py on the MQTT broker host (mqtt_server),
-// which publishes them to MQTT and answers "OK". No TCP/MQTT handshakes on the sensor.
+// Readings go as one UDP datagram to bridge/ltl_udp_bridge.py on the host named mqtt_server, which answers "OK"
+// or "OK;UPDATE". No TCP/MQTT handshakes on the sensor. (bridge/go answers "UPD" and serves /fw/ltl.bin: not yet.)
 const uint16_t udp_port = 1885;
 // Over-the-air update: on the bridge's reply "OK;UPDATE" the sensor fetches http://<mqtt_server>:8266/fw/<room>.bin.
 // The build signs the image (code/LTL_sensor/private.key, never committed); the firmware installs only images
@@ -218,10 +218,10 @@ void loop() {
     WiFi.config(staticIP, gateway, subnet, dns);
     pinned += 10;
   }
-  // Enterprise WiFi, 2026-12-18: the 2.4 GHz minimum bitrate was 12 Mbps (802.11b rates switched off). The ESP's rate
-  // control falls back to 5.5/2/1 Mbps, which such APs ignore: on ~85 % of the wakes the AP got association, handshake
-  // and disassociation (sent at the basic rate) but not one data frame. So send data at a fixed 12 Mbps (OFDM, a basic
-  // rate there; any 802.11g/n AP has it). The second round below switches back to the SDK's own rate control.
+  // Enterprise WiFi, 2026-12-18: on ~65 % of the wakes the AP saw association, handshake and disassociation but not
+  // one data frame. Its 2.4 GHz minimum bitrate is 12 Mbps (802.11b rates off) and the ESP's rate control may fall
+  // back to 5.5/2/1 Mbps, so data goes at a fixed 12 Mbps (OFDM; any 802.11g/n AP has it). That alone did not fix it:
+  // what rescues most lost wakes is the reconnect and second round below. The cause is still unknown.
   wifi_set_user_fixed_rate(FIXED_RATE_MASK_STA, PHY_RATE_12);
   digitalWrite(MARK_PIN, HIGH);
 
@@ -327,7 +327,7 @@ void loop() {
     DBG("%lu ms: update failed (%d): %s\n", millis(), (int)r, ESPhttpUpdate.getLastErrorString().c_str());
   }
   // Say goodbye to the AP before the power cut, so it does not keep the session of this wake open for minutes
-  // (2026-12-18: did not fix the lost wakes on its own; the cause was the bitrate, see above).
+  // (2026-12-18: did not fix the lost wakes on its own, see above).
   // (false, false): radio stays on, no credential write (persistent(false) anyway); wait at most 100 ms.
   WiFi.disconnect(false, false);
   unsigned long bye = millis();

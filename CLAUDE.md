@@ -63,7 +63,7 @@ Every ~5 minutes (triggered by external hardware timer):
 1. Check battery ADC — power off if below threshold to prevent LiIon deep discharge
 2. Start an SHT40 high-precision measurement (I2C command 0xFD, max 8.3 ms)
 3. Connect WiFi: learned AP (BSSID + channel from flash, 2 s timeout; a pinned connect takes about 1.1 s), else a normal connect, whose AP is then stored (flash written only on change). A pinned connect below −75 dBm triggers one normal connect to look for a better AP; the memo's `weak` flag stops that from repeating on every wake
-4. Read temperature + humidity (CRC-checked), send one UDP datagram `room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw` to the bridge (port 1885) at a fixed 12 Mbps (APs with 802.11b rates off ignore the ESP's fallback rates), resend every 100 ms until the bridge's `OK` arrives (up to 1.5 s). No reply: reconnect, normal rate control, ARP lookup, second round (`pinned` + 20)
+4. Read temperature + humidity (CRC-checked), send one UDP datagram `room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw` to the bridge (port 1885) at a fixed 12 Mbps, resend every 100 ms until the bridge's `OK` arrives (up to 1.5 s). No reply: reconnect, normal rate control, ARP lookup, second round (`pinned` + 20)
 5. Reply `OK;UPDATE`: fetch `/fw/<room>.bin` from the bridge (port 8266), verify the signature (`public.key`), install, restart
 6. Disconnect from the AP, GPIO15 HIGH → external latch circuit cuts power completely
 

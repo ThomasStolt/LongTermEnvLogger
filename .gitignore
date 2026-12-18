@@ -23,3 +23,7 @@ kicad_*/*-backups/
 kicad_*/*.kicad_prl
 kicad_*/fp-info-cache
 kicad_*/_autosave-*
+
+# Go bridge builds, build-written firmware version
+bridge/go/ltl-bridge-*
+code/LTL_sensor/fw_version.h

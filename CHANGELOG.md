@@ -44,12 +44,12 @@
 
 ### Fixed
 
-- **`code/LTL_sensor/LTL_sensor.ino`** — most measurements were lost on WiFi networks that switch off the
-  802.11b rates (minimum bitrate 12 Mbps): the ESP's rate control fell back to 5.5/2/1 Mbps and the access points
-  ignored every data frame, while association and handshake still worked. Data is now sent at a fixed 12 Mbps; if
-  that gets no reply, the sensor reconnects and sends a second round with the normal rate control (`pinned` + 20).
-  Measured on the affected sensor: from about 35 % to 100 % of the wakes. The sensor also disconnects cleanly
-  before switching off
+- **`code/LTL_sensor/LTL_sensor.ino`** — on one enterprise WiFi most measurements were lost: the access point
+  saw association and handshake but no data frame. If the first send round gets no reply, the sensor now
+  reconnects and sends a second round (`pinned` + 20); data goes at a fixed 12 Mbps (that network has the 802.11b
+  rates switched off), the second round uses the normal rate control. First evening on the affected sensor: about
+  three quarters of the wakes arrived instead of about a third; the cause is not found yet. The sensor also
+  disconnects cleanly before switching off
 - **`bridge/ltl_udp_bridge.py`** — starts on Raspberry Pi OS bullseye (Python 3.9, paho-mqtt 1.6)
 - **`tool/ltl_programmer.py`** — an aborted upload was reported as success (arduino-cli exits with 0 when
   esptool fails), leaving a board with damaged firmware that crash-loops with the blue LED on. The tool now

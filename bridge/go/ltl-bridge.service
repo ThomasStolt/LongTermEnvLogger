@@ -1,0 +1,16 @@
+[Unit]
+Description=LongTermEnvLogger bridge (UDP 1885 to InfluxDB, firmware updates on 8266)
+After=network-online.target influxdb.service
+Wants=network-online.target
+
+[Service]
+User=ltl
+Group=ltl
+# INFLUX_TOKEN, LTL_ADMIN_TOKEN, INFLUX_ORG, INFLUX_BUCKET; root-only file, read by systemd before dropping privileges
+EnvironmentFile=/etc/ltl/bridge.env
+ExecStart=/opt/ltl/ltl-bridge -influx-org ${INFLUX_ORG} -influx-bucket ${INFLUX_BUCKET}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -43,9 +43,17 @@ If you think about it in detail, this project is not quite as trivial as it firs
 
 ## Overview
 
-First a short diagram for an overview:
+<a href="https://raw.githubusercontent.com/ThomasStolt/LongTermEnvLogger/master/images/architecture.svg"><img src="images/architecture.svg" width="100%" alt="School deployment: sensors send one UDP datagram over WiFi to the LTL bridge, which answers OK and writes to InfluxDB; Grafana shows the data"></a>
 
-![alt text](<https://github.com/ThomasStolt/LongTermEnvLogger/blob/master/images/PrincipleArchitecture.png>)
+This is the planned deployment at the school. Every sensor wakes about every 5 minutes, measures and sends one
+UDP datagram (port 1885) to the bridge. The bridge answers `OK` at once, so the sensor cuts its own power after
+about 1.3 s, and writes the measurement to InfluxDB, where Grafana shows it. There is no MQTT broker in this
+setup. The bridge is the Go binary `ltl-bridge` (see [Bridges](#bridges)); it already runs at home. The
+school still uses `bridge/ltl_udp_bridge.py`, which needs an MQTT broker before it sends the `OK`, until it migrates.
+
+Below the system, one wake of a sensor is drawn to scale: about 300 s asleep and about 1.3 s awake. Detail A
+enlarges the awake phase with its parallel steps (ESP8266, SHT40, WiFi). `images/architecture_wake.py` regenerates
+that part of the drawing.
 
 ---
 
@@ -335,10 +343,23 @@ compared to the original firmware:
 
 The estimates are not measured yet. Every sensor reports its real awake time, see below.
 
-### UDP → MQTT Bridge
+### Bridges
 
-Sensors don't talk MQTT any more. They send one UDP datagram (port 1885) to the host named in
-`mqtt_server` in `credentials.h`, and `bridge/ltl_udp_bridge.py` on that host publishes it:
+Sensors send one UDP datagram (port 1885) per wake:
+
+```
+room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw
+253;21.04;40.5;845;1290;1;-51;788A20D17751;1;261218-2034
+```
+
+`fw` is the firmware version (UTC build time). There are two bridges. The firmware in this repository speaks the
+protocol of the Python bridge, which runs at the school. The Go bridge runs at home and is meant to replace it,
+but it does not drive updates of the current firmware yet: it answers `UPD` instead of `OK;UPDATE` and serves
+`/fw/ltl.bin` instead of `/fw/<room>.bin`. Forwarding data already works with both.
+
+#### Python bridge (`bridge/ltl_udp_bridge.py`, MQTT)
+
+Publishes each datagram to MQTT:
 
 | Topic | Payload |
 |---|---|
@@ -358,11 +379,11 @@ sends a second round for up to 1.5 s, then switches off anyway. Every bridge log
 
 ```bash
 pip install paho-mqtt
-python3 bridge/ltl_udp_bridge.py            # --broker localhost --mqtt-port 1883 --udp-port 1885
+python3 bridge/ltl_udp_bridge.py            # --broker localhost --mqtt-port 1883 --udp-port 1885 --fw-dir bridge/fw
 cd bridge && pytest                         # parser tests
 ```
 
-To run it permanently, e.g. as a systemd service:
+To run it permanently, e.g. as a systemd service (`ltl-udp-bridge.service`):
 
 ```ini
 [Service]
@@ -374,9 +395,75 @@ WantedBy=multi-user.target
 ```
 
 With `--influx-url` the bridge also writes each datagram to InfluxDB 2 as one point of the measurement
-`ltl` (tag `room`, fields `temp`, `hum`, `volt`, `awake`, `pinned`, `rssi`, `bssid` (text), `channel`). The write token comes from
-`INFLUX_TOKEN` (here: `/etc/ltl/bridge.env`, readable by root only). Leave the three options out to
-publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x and Python 3.9+.
+`ltl` (tag `room`, fields `temp`, `hum`, `volt`, `awake`, `pinned`, `rssi`, `bssid` (text), `channel`, `fw` (text)).
+The write token comes from `INFLUX_TOKEN` (here: `/etc/ltl/bridge.env`, readable by root only). Leave the three
+options out to publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x and Python 3.9+.
+
+#### Go bridge (`ltl-bridge`, `bridge/go/`)
+
+`ltl-bridge` (Go, `bridge/go/`) answers every valid datagram at once with `OK`, or `UPD` when the sensor should
+update its firmware. It writes the measurement to InfluxDB 2 as
+`ltl,room=253 temp=…,hum=…,volt=…i,awake=…i,pinned=…i,rssi=…i,bssid="…",channel=…i,fw="…"`.
+Measurements wait in an on-disk spool (`/var/lib/ltl/spool`) until InfluxDB accepts them, so a slow or missing
+database never keeps a sensor awake. There is no MQTT output.
+
+Port 8266 serves the signed firmware (`/fw/ltl.bin`) and the admin API for the programmer tool
+(`PUT /admin/release`, `PUT /admin/rollout`, token in `LTL_ADMIN_TOKEN`). Update events go to the measurement
+`ltl_ota`. Rollout rules: see `docs/superpowers/specs/2026-12-16-ota-updates-design.md`.
+
+Build and test on the Mac:
+
+```bash
+cd bridge/go && go test -race ./...
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ltl-bridge-arm64 .   # 64-bit Pi OS
+GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ltl-bridge-armv7 .  # 32-bit
+```
+
+Install on the bridge host (once; `HOST` = e.g. `pi@raspi-053`):
+
+```bash
+scp bridge/go/ltl-bridge-arm64 HOST:/tmp/ltl-bridge
+scp bridge/go/ltl-bridge.service HOST:/tmp/
+ssh HOST 'id ltl >/dev/null 2>&1 || sudo useradd --system --no-create-home --shell /usr/sbin/nologin ltl
+  sudo install -d -o ltl -g ltl /opt/ltl/fw /var/lib/ltl
+  sudo install -m 755 /tmp/ltl-bridge /opt/ltl/ltl-bridge
+  sudo install -m 644 /tmp/ltl-bridge.service /etc/systemd/system/ltl-bridge.service
+  sudo systemctl daemon-reload'
+```
+
+Create `/etc/ltl/bridge.env` on the host (placeholders below; use the real values, never commit them).
+`INFLUX_ORG` is required, the unit passes it to `-influx-org`:
+
+```bash
+sudo install -d /etc/ltl
+sudo install -m 600 -o root -g root /dev/null /etc/ltl/bridge.env
+sudo tee /etc/ltl/bridge.env >/dev/null <<'EOT'
+INFLUX_TOKEN=<influxdb write token>
+INFLUX_ORG=<influxdb org>
+INFLUX_BUCKET=ltl
+LTL_ADMIN_TOKEN=<output of: openssl rand -hex 24>
+EOT
+```
+
+Copy `code/LTL_sensor/public.key` to `/opt/ltl/fw/public.key` to enable updates (it only has to be readable by
+`ltl`, e.g. mode 644); without it the bridge only forwards data.
+
+Cut-over from the Python bridge: `ltl-udp-bridge.service` holds UDP 1885 and keeps running until the cut-over. The
+sensors must already run the 10-field firmware first, because the Go bridge rejects the old 9-field datagrams. Then:
+
+```bash
+sudo systemctl disable --now ltl-udp-bridge
+sudo systemctl enable --now ltl-bridge
+```
+
+Rollback to the Python bridge:
+
+```bash
+sudo systemctl disable --now ltl-bridge
+sudo systemctl enable --now ltl-udp-bridge
+```
+
+The Python bridge accepts the 10-field datagrams too, so a rollback needs no reflash.
 
 ### Over-the-air updates
 
@@ -410,23 +497,23 @@ a whole building: an image that cannot connect can only be replaced with the pro
 
 ### Lost measurements on enterprise WiFi
 
-Many managed WiFi networks switch off the old 802.11b rates (minimum bitrate 12 Mbps on 2.4 GHz). The ESP8266's
-rate control falls back to 5.5, 2 and 1 Mbps when it is unsure of the link, and such access points ignore those
-frames. The sensor then looks connected (association, WPA handshake and disconnect all get through, because they
-are sent at the access point's basic rate), but none of its data arrives. In one building this lost about 85 % of
-all measurements, at home about 1 %.
+In one building with managed WiFi about two thirds of all measurements were lost, at home about 1 %. The
+access point's event log showed every lost wake associating and passing the WPA handshake, but it never learned
+the sensor's IP address: not one data frame arrived. The cause is not found yet.
 
-The firmware therefore sends its data at a fixed 12 Mbps (an OFDM rate every 802.11g/n access point supports).
-If that round gets no reply, it reconnects and sends once more with the SDK's own rate control. Result on the
-affected sensor: every wake arrived, almost all of them in the first round with the usual 1.2 s awake.
+What helps: if the first send round gets no reply, the sensor connects to the access point again and sends a
+second round (`pinned` + 20, about 2.5 s more awake, only on such wakes). Data goes at a fixed 12 Mbps, because
+that network switches off the old 802.11b rates and the ESP8266 may fall back to them; the second round uses the
+SDK's own rate control. On the first evening about three quarters of the wakes arrived instead of about a third.
 
 If a site still loses measurements, look at the access point's event log for the sensor's MAC address: does the
 access point learn the sensor's IP address in the sessions whose data is lost?
 
 ### Measuring the Wake Time
 
-- **Software, all sensors, always:** `sensor/awake/<room>`. It starts at the ESP's boot, so the ROM boot
-  before it (tens of ms) is not included. `sensor/pinned/<room>` = 0 means the access point changed.
+- **Software, all sensors, always:** the InfluxDB field `awake` (measurement `ltl`, tag `room`). It starts at the
+  ESP's boot, so the ROM boot before it (tens of ms) is not included. `pinned` = 0 means the access point changed.
+  Sensors send to the bridge host's IP (`mqtt_server` in `credentials.h`), UDP port 1885.
 - **Oscilloscope, one board, everything:** no test points needed.
   - Channel 1 on the **+** pad of C8 (1206, top edge of the ESP area): the 3.3 V rail is on exactly as long as the sensor is awake.
   - Channel 2 on the ESP-12F's **pad 7 (GPIO13)** at the module edge: HIGH from "WiFi connected" until the bridge's OK.
