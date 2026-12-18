@@ -5,7 +5,7 @@
 
 ## Problem
 
-Network parameters (IP prefix, gateway, MQTT broker) are hardcoded in `LTL_sensor.ino` as `192.168.120.x`. Sensors deployed at different locations (Home, School, …) require different subnets and MQTT broker addresses. Today, switching locations requires manually editing the firmware source.
+Network parameters (IP prefix, gateway, MQTT broker) are hardcoded in `LTL_sensor.ino` as `192.168.1.x`. Sensors deployed at different locations (Home, School, …) require different subnets and MQTT broker addresses. Today, switching locations requires manually editing the firmware source.
 
 ## Goal
 
@@ -46,7 +46,7 @@ const uint8_t  net_c       = 120;
 const uint8_t  net_mask    = 24;
 
 // MQTT-Broker (IP-Adresse als String; Hostname wird nicht unterstützt)
-const char*    mqtt_server = "192.168.120.2";
+const char*    mqtt_server = "192.168.1.2";
 const int      mqtt_port   = 1883;
 ```
 
@@ -102,10 +102,10 @@ def read_network_from_credentials(cred_path: Path) -> dict | None:
     Parse network configuration from a credentials_*.h file.
 
     Returns a dict with keys:
-        net_prefix  str  Three-octet prefix, e.g. "192.168.120"
+        net_prefix  str  Three-octet prefix, e.g. "192.168.1"
                          (constructed as f"{net_a}.{net_b}.{net_c}")
         net_mask    int  CIDR prefix length, e.g. 24
-        mqtt_server str  Broker IP string, e.g. "192.168.120.2"
+        mqtt_server str  Broker IP string, e.g. "192.168.1.2"
         mqtt_port   int  Broker port, e.g. 1883
 
     Returns None if any required field cannot be parsed or the file is unreadable.
@@ -140,8 +140,8 @@ Display format when network info is available:
  │ School        credentials_S  │
  └──────────────────────────────┘
 
- Netz   192.168.120.0/24
- MQTT   192.168.120.2:1883
+ Netz   192.168.1.0/24
+ MQTT   192.168.1.2:1883
 ```
 
 The display string for the network line is:
@@ -177,13 +177,13 @@ Note: The CIDR-to-mask conversion is validated at compile time via `static_asser
 ```
 credentials_Home.h
   net_a=192, net_b=168, net_c=120, net_mask=24
-  mqtt_server="192.168.120.2", mqtt_port=1883
+  mqtt_server="192.168.1.2", mqtt_port=1883
         │
         ├─→ Programmer TUI: DataTable.RowHighlighted
         │       → read_network_from_credentials()
         │       → #creds-info shows:
-        │             "Netz   192.168.120.0/24"
-        │             "MQTT   192.168.120.2:1883"
+        │             "Netz   192.168.1.0/24"
+        │             "MQTT   192.168.1.2:1883"
         │
         └─→ shutil.copy → sketch_dir/credentials.h
                 │

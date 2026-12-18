@@ -4,7 +4,7 @@
 
 **Goal:** Move all hardcoded network parameters (IP prefix, subnet mask, MQTT broker) out of `LTL_sensor.ino` and into `credentials_<location>.h` so that selecting a credentials file is the only step required to target a different network.
 
-**Architecture:** Four files are touched. `credentials.example.h` gains five new constants. `LTL_sensor.ino` replaces its hardcoded `192.168.120.x` values with those constants, using a compile-time CIDR-to-mask conversion guarded by a `static_assert`. `ltl_programmer.py` gains a pure helper function `read_network_from_credentials()` and a new `#creds-info` Static widget that shows the parsed network info for the selected credentials file. All existing real `credentials_*.h` files must be updated before flashing.
+**Architecture:** Four files are touched. `credentials.example.h` gains five new constants. `LTL_sensor.ino` replaces its hardcoded `192.168.1.x` values with those constants, using a compile-time CIDR-to-mask conversion guarded by a `static_assert`. `ltl_programmer.py` gains a pure helper function `read_network_from_credentials()` and a new `#creds-info` Static widget that shows the parsed network info for the selected credentials file. All existing real `credentials_*.h` files must be updated before flashing.
 
 **Tech Stack:** Arduino/C++ (ESP8266), Python 3.10+, Textual TUI framework, pytest.
 
@@ -55,7 +55,7 @@
   const uint8_t  net_mask    = 24;
 
   // MQTT-Broker (IP-Adresse als String; Hostname wird nicht unterstützt)
-  const char*    mqtt_server = "192.168.120.2";
+  const char*    mqtt_server = "192.168.1.2";
   const int      mqtt_port   = 1883;
   ```
 
@@ -261,7 +261,7 @@
 
   Delete these two lines entirely (they are now provided by `credentials.h`):
   ```cpp
-  const char* mqtt_server = "192.168.120.2";
+  const char* mqtt_server = "192.168.1.2";
   const int mqtt_port = 1883;
   ```
 
@@ -399,8 +399,8 @@ The `#creds-panel` currently contains a `DataTable` only. We need to:
 
   Move the cursor in the credentials table. The `#creds-info` area should show:
   ```
-  Netz   192.168.120.0/24
-  MQTT   192.168.120.2:1883
+  Netz   192.168.1.0/24
+  MQTT   192.168.1.2:1883
   ```
   For a credentials file that lacks the new fields, it should show:
   ```
@@ -431,14 +431,14 @@ The `#creds-panel` currently contains a `DataTable` only. We need to:
 
 - [ ] **Step 2: Add the five new fields to each file**
 
-  For each `credentials_<location>.h`, add the five new constants with the correct values for that location. Use `credentials.example.h` as reference for the comment format. Example for a home network `192.168.120.x`:
+  For each `credentials_<location>.h`, add the five new constants with the correct values for that location. Use `credentials.example.h` as reference for the comment format. Example for a home network `192.168.1.x`:
 
   ```c
   const uint8_t  net_a       = 192;
   const uint8_t  net_b       = 168;
   const uint8_t  net_c       = 120;
   const uint8_t  net_mask    = 24;
-  const char*    mqtt_server = "192.168.120.2";
+  const char*    mqtt_server = "192.168.1.2";
   const int      mqtt_port   = 1883;
   ```
 
@@ -462,7 +462,7 @@ The `#creds-panel` currently contains a `DataTable` only. We need to:
 
   Expected: All tests PASS.
 
-- [ ] **Step 2: Confirm no hardcoded 192.168.120 octets remain in firmware**
+- [ ] **Step 2: Confirm no hardcoded 192.168.1 octets remain in firmware**
 
   ```bash
   grep -n "192, 168, 120\|192\.168\.120\|mqtt_server\s*=\|mqtt_port\s*=" code/LTL_sensor/LTL_sensor.ino

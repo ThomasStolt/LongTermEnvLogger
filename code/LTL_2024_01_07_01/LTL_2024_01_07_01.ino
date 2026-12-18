@@ -20,12 +20,12 @@ IPAddress dns(192, 168, 120, 1);        // DNS (can be the same as the Gateway)
 // Example BSSID of the WiFi network and channel
 // BSSID for N-IOT 82:8a:20:d1:77:51
 // const uint8_t wifi_bssid[6] = {0x82, 0x8a, 0x20, 0xd1, 0x77, 0x51};
-// BSSID for HCG_IoT
-const uint8_t wifi_bssid[6] = {0xEE, 0x55, 0xA8, 0x2C, 0xA8, 0x64};
+// BSSID of the site network (example)
+const uint8_t wifi_bssid[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01};
 // const int wifi_channel = 6;
 
 // MQTT Server
-const char* mqtt_server = "192.168.120.2";
+const char* mqtt_server = "192.168.1.2";
 const int mqtt_port = 1883;
 
 // Format MQTT topics to include the device number

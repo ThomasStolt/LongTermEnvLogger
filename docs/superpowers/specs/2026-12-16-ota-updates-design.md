@@ -100,7 +100,7 @@ Setup mode, on serial at 115200 baud:
    `WIFI:<ssid>|<bssid>|<channel>|<rssi>` per network (`parse_serial_output()` keeps working).
 2. `FW:<version>`, then `WAITING_FOR_CONFIG`.
 3. The tool sends one key per line, value = rest of the line (SSIDs and passwords may contain `;` or `=`):
-   `CFG_IP:192.168.120.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, then
+   `CFG_IP:192.168.1.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, then
    `CONFIG:<room>` commits.
 4. Firmware writes the record, answers `CONFIG_SAVED`, tests the WiFi connect with the new values
    (`WIFI_OK`/`WIFI_FAIL`), prints `SETUP_DONE` and starts the normal cycle.

@@ -138,7 +138,7 @@ IPAddress dns(192, 168, 120, 1);
   const int wifi_channel = /*WIFI_CHANNEL*/1;
 #endif
 
-const char* mqtt_server = "192.168.120.2";
+const char* mqtt_server = "192.168.1.2";
 const int mqtt_port = 1883;
 char temp_topic[30];
 char volt_topic[30];

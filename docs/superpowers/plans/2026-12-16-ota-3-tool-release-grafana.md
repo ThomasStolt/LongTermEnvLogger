@@ -15,7 +15,7 @@
 Copied from the spec; every task implicitly includes them.
 
 - Serial setup protocol, 115200 baud. Firmware prints self-test lines `MAC:`, `SHT40:<serial>|<°C>|<%RH>` or `SHT40:NOT_FOUND`, `WIFI:<ssid>|<bssid>|<channel>|<rssi>`, then `FW:<version>`, then `WAITING_FOR_CONFIG`.
-- Tool sends one key per line, value = rest of the line (SSIDs and passwords may contain `;` or `=`): `CFG_IP:192.168.120.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, then `CONFIG:<room>` commits.
+- Tool sends one key per line, value = rest of the line (SSIDs and passwords may contain `;` or `=`): `CFG_IP:192.168.1.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, then `CONFIG:<room>` commits.
 - Firmware answers `CONFIG_SAVED`, then `WIFI_OK`/`WIFI_FAIL`, then `SETUP_DONE`, then starts the normal cycle. No complete config within **60 s** → the sensor switches itself off.
 - Room 1–9999, independent of the IP address. Static IP = `CFG_IP:a.b.c.d/nn` with prefix 1–30; DHCP = the literal `CFG_IP:dhcp`, then `CFG_GW` and `CFG_DNS` are optional (the tool omits them).
 - Config limits from the firmware record: `ssid[33]`, `pass[65]` (so at most 32 and 64 characters).
@@ -121,10 +121,10 @@ def test_read_network_token_optional(tmp_path):
 
 def test_upgrade_credentials_text_renames_mqtt():
     old = ('const char*    password    = "pw";\n'
-           'const char*    mqtt_server = "192.168.120.2";\n'
+           'const char*    mqtt_server = "192.168.1.2";\n'
            "const int      mqtt_port   = 1883;  // comment\n")
     new = upgrade_credentials_text(old)
-    assert 'bridge_server = "192.168.120.2";' in new
+    assert 'bridge_server = "192.168.1.2";' in new
     assert "mqtt" not in new
     assert 'bridge_token = "";' in new
     assert upgrade_credentials_text(new) == new  # idempotent
@@ -228,7 +228,7 @@ In `NetworkConfigModal.compose` and `NewCredentialsModal.compose`, replace the t
             yield Input(value=self._net["bridge_token"], id="nc-token", classes="nc-input", password=True)
 ```
 
-(`NewCredentialsModal` has no `self._net`; use empty values.) In both `_try_save` methods, replace the MQTT validation with `if not _valid_ip4(bridge): error.update("Invalid bridge IP  (e.g. 192.168.120.2)"); return` and put `"bridge_server": bridge, "bridge_token": token` in the dismissed dict.
+(`NewCredentialsModal` has no `self._net`; use empty values.) In both `_try_save` methods, replace the MQTT validation with `if not _valid_ip4(bridge): error.update("Invalid bridge IP  (e.g. 192.168.1.2)"); return` and put `"bridge_server": bridge, "bridge_token": token` in the dismissed dict.
 
 In `_update_creds_info` and `action_ctx_edit`, upgrade the file before reading it:
 
@@ -249,7 +249,7 @@ In `credentials.example.h`, replace the MQTT block (last four lines) with:
 ```cpp
 // Bridge host (IP address; no hostname). Sensors send UDP 1885 there and download firmware from HTTP 8266.
 // The programmer tool sends this value to the sensor during setup; it is not compiled into the firmware.
-const char*    bridge_server = "192.168.120.2";
+const char*    bridge_server = "192.168.1.2";
 // Admin token of the bridge for "Update sensors" / "Roll out to all". Keep secret.
 const char*    bridge_token  = "";
 ```
@@ -290,29 +290,29 @@ def test_parse_setup_mode_lines():
     assert r["config_saved"] and r["wifi_ok"] and r["done"]
 
 
-_NET = {"net_prefix": "192.168.120", "net_mask": 24, "gateway": "192.168.120.1",
-        "dns_server": "192.168.120.1", "bridge_server": "192.168.120.2", "bridge_token": ""}
+_NET = {"net_prefix": "192.168.1", "net_mask": 24, "gateway": "192.168.1.1",
+        "dns_server": "192.168.1.1", "bridge_server": "192.168.1.2", "bridge_token": ""}
 
 
 def test_sensor_ip_default_and_explicit():
-    assert sensor_ip(_NET, 253) == "192.168.120.253"
+    assert sensor_ip(_NET, 253) == "192.168.1.253"
     assert sensor_ip(_NET, 1253, "10.1.4.233") == "10.1.4.233"
     assert sensor_ip(_NET, 1253, "DHCP") == "dhcp"
 
 
-@pytest.mark.parametrize("room,text", [(255, ""), (12, "192.168.120"), (12, "1.2.3.256")])
+@pytest.mark.parametrize("room,text", [(255, ""), (12, "192.168.1"), (12, "1.2.3.256")])
 def test_sensor_ip_rejects(room, text):
     with pytest.raises(ValueError):
         sensor_ip(_NET, room, text)
 
 
 def test_build_config_lines_order_and_values():
-    lines = build_config_lines(_NET, "Schule;WLAN=1", "p=w;x", 253, "192.168.120.253")
+    lines = build_config_lines(_NET, "Schule;WLAN=1", "p=w;x", 253, "192.168.1.253")
     assert lines == [
-        "CFG_IP:192.168.120.253/24",
-        "CFG_GW:192.168.120.1",
-        "CFG_DNS:192.168.120.1",
-        "CFG_BRIDGE:192.168.120.2",
+        "CFG_IP:192.168.1.253/24",
+        "CFG_GW:192.168.1.1",
+        "CFG_DNS:192.168.1.1",
+        "CFG_BRIDGE:192.168.1.2",
         "CFG_SSID:Schule;WLAN=1",
         "CFG_PASS:p=w;x",
         "CONFIG:253",
@@ -321,12 +321,12 @@ def test_build_config_lines_order_and_values():
 
 def test_build_config_lines_dhcp_omits_gw_dns():
     assert build_config_lines(_NET, "s", "p", 1253, "dhcp") == [
-        "CFG_IP:dhcp", "CFG_BRIDGE:192.168.120.2", "CFG_SSID:s", "CFG_PASS:p", "CONFIG:1253"]
+        "CFG_IP:dhcp", "CFG_BRIDGE:192.168.1.2", "CFG_SSID:s", "CFG_PASS:p", "CONFIG:1253"]
 
 
 def test_build_config_lines_rejects_bad_mask():
     with pytest.raises(ValueError):
-        build_config_lines({**_NET, "net_mask": 31}, "s", "p", 1, "192.168.120.1")
+        build_config_lines({**_NET, "net_mask": 31}, "s", "p", 1, "192.168.1.1")
 
 
 @pytest.mark.parametrize("ssid,pw,room", [("a" * 33, "p", 1), ("s", "p" * 65, 1), ("s\n", "p", 1), ("s", "p", 0), ("s", "p", 10000)])
@@ -951,7 +951,7 @@ Expected: tests PASS, compile OK, grep prints only the `detect_ports` line with 
 - [ ] **Step 7: Hardware test (needs firmware from plan 2 and a release from Task 8, or a locally built `dist/ltl-*.bin` copied into `tool/.cache/`)**
 
 1. `cd tool && python3 ltl_programmer.py`, select port and location, press `F`.
-2. Room `253`, IP empty → log `✓ Room 253, IP 192.168.120.253/24`.
+2. Room `253`, IP empty → log `✓ Room 253, IP 192.168.1.253/24`.
 3. FLASH + WAKE + RESET, Continue → log `✓ Firmware written and verified`.
 4. Tap RESET → Serial Debug shows `MAC:`, `SHT40:`, `WIFI:`, `FW:`, `WAITING_FOR_CONFIG`, the `→ CFG_*` lines (password shortened), `CONFIG_SAVED`, `WIFI_OK`, `SETUP_DONE`.
 5. Registry shows room 253 with the FW column filled.

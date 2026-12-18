@@ -34,7 +34,7 @@ Copied from the spec; every task must hold them.
   ```
 - `ApMemo` stays at offset 0; `Config` sits behind it at a fixed offset. Written once in setup mode, never during normal operation.
 - `credentials_<location>.h` is no longer compiled in; the image contains no WiFi credentials, no network data and no room number.
-- Setup mode, serial 115200 baud: self-test lines `MAC:`, `SHT40:<serial>|<°C>|<%RH>` or `SHT40:NOT_FOUND`, `WIFI:<ssid>|<bssid>|<channel>|<rssi>` per network; then `FW:<version>`, then `WAITING_FOR_CONFIG`; the tool sends `CFG_IP:192.168.120.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, one per line, value = rest of the line, then `CONFIG:<room>` commits; firmware answers `CONFIG_SAVED`, then `WIFI_OK`/`WIFI_FAIL`, then `SETUP_DONE` and starts the normal cycle.
+- Setup mode, serial 115200 baud: self-test lines `MAC:`, `SHT40:<serial>|<°C>|<%RH>` or `SHT40:NOT_FOUND`, `WIFI:<ssid>|<bssid>|<channel>|<rssi>` per network; then `FW:<version>`, then `WAITING_FOR_CONFIG`; the tool sends `CFG_IP:192.168.1.253/24`, `CFG_GW:…`, `CFG_DNS:…`, `CFG_BRIDGE:…`, `CFG_SSID:…`, `CFG_PASS:…`, one per line, value = rest of the line, then `CONFIG:<room>` commits; firmware answers `CONFIG_SAVED`, then `WIFI_OK`/`WIFI_FAIL`, then `SETUP_DONE` and starts the normal cycle.
 - No complete config within **60 s** → `DONE` HIGH.
 - Update only if `adcValue` is above the update threshold (~3.7 V); otherwise `DONE` as after `OK`. `MARK_PIN` stays HIGH during the download. Any failure → `DONE`; the old image keeps running.
 - Signing: `private.key` and `public.key` (RSA-2048) next to the sketch during the build; `public.key` is committed, `private.key` is gitignored and lives only on the maintainer's Mac. OTA image: `gzip -9` first, then sign the `.gz` (`signing.py --mode sign`).
@@ -130,10 +130,10 @@ int main() {
   {
     CfgParser p;
     cfg_begin(p);
-    assert(cfg_line(p, "CFG_IP:192.168.120.253/24") == CFG_ACCEPTED);
-    assert(cfg_line(p, "CFG_GW:192.168.120.1") == CFG_ACCEPTED);
-    assert(cfg_line(p, "CFG_DNS:192.168.120.1") == CFG_ACCEPTED);
-    assert(cfg_line(p, "CFG_BRIDGE:192.168.120.2") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_IP:192.168.1.253/24") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_GW:192.168.1.1") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_DNS:192.168.1.1") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_BRIDGE:192.168.1.2") == CFG_ACCEPTED);
     assert(cfg_line(p, "CFG_SSID:LTL;School=1") == CFG_ACCEPTED);
     assert(cfg_line(p, "CFG_PASS:a:b;c=d") == CFG_ACCEPTED);
     assert(cfg_line(p, "") == CFG_IGNORED);
@@ -162,11 +162,11 @@ int main() {
 
   // missing keys and bad values
   {
-    const char *l[] = {"CFG_IP:192.168.120.253/24", "CFG_BRIDGE:192.168.120.2", "CFG_SSID:x", "CFG_PASS:y", nullptr};
+    const char *l[] = {"CFG_IP:192.168.1.253/24", "CFG_BRIDGE:192.168.1.2", "CFG_SSID:x", "CFG_PASS:y", nullptr};
     CfgParser p = feed(l);
     assert(cfg_line(p, "CONFIG:253") == CFG_ERROR);        // static IP needs GW and DNS
-    assert(cfg_line(p, "CFG_GW:192.168.120.1") == CFG_ACCEPTED);
-    assert(cfg_line(p, "CFG_DNS:192.168.120.1") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_GW:192.168.1.1") == CFG_ACCEPTED);
+    assert(cfg_line(p, "CFG_DNS:192.168.1.1") == CFG_ACCEPTED);
     assert(cfg_line(p, "CONFIG:0") == CFG_ERROR);
     assert(cfg_line(p, "CONFIG:10000") == CFG_ERROR);
     assert(cfg_line(p, "CONFIG:25a") == CFG_ERROR);
@@ -176,11 +176,11 @@ int main() {
   {
     CfgParser p;
     cfg_begin(p);
-    assert(cfg_line(p, "CFG_IP:192.168.120.253/31") == CFG_ERROR);
-    assert(cfg_line(p, "CFG_IP:192.168.120.253") == CFG_ERROR);   // prefix required for a static IP
-    assert(cfg_line(p, "CFG_IP:192.168.120.256/24") == CFG_ERROR);
-    assert(cfg_line(p, "CFG_GW:192.168.120") == CFG_ERROR);
-    assert(cfg_line(p, "CFG_GW:192.168.120.1x") == CFG_ERROR);
+    assert(cfg_line(p, "CFG_IP:192.168.1.253/31") == CFG_ERROR);
+    assert(cfg_line(p, "CFG_IP:192.168.1.253") == CFG_ERROR);   // prefix required for a static IP
+    assert(cfg_line(p, "CFG_IP:192.168.1.256/24") == CFG_ERROR);
+    assert(cfg_line(p, "CFG_GW:192.168.1") == CFG_ERROR);
+    assert(cfg_line(p, "CFG_GW:192.168.1.1x") == CFG_ERROR);
     assert(cfg_line(p, "CFG_SSID:") == CFG_ERROR);
     assert(cfg_line(p, "CFG_SSID:123456789012345678901234567890123") == CFG_ERROR);   // 33 chars
     char longpass[80] = "CFG_PASS:";
@@ -213,7 +213,7 @@ int main() {
     const uint8_t br[4] = {192, 168, 120, 2};
     char u[48];
     fw_url(u, sizeof(u), br);
-    assert(strcmp(u, "http://192.168.120.2:8266/fw/ltl.bin") == 0);
+    assert(strcmp(u, "http://192.168.1.2:8266/fw/ltl.bin") == 0);
   }
 
   // firmware version: 1–20 characters out of [0-9A-Za-z.+-], checkable at compile time
@@ -966,7 +966,7 @@ and `WAITING_FOR_CONFIG`, then reads one setting per line:
 
 | Line | Value |
 |---|---|
-| `CFG_IP:` | `192.168.120.253/24` (prefix 1–30) or `dhcp` |
+| `CFG_IP:` | `192.168.1.253/24` (prefix 1–30) or `dhcp` |
 | `CFG_GW:`, `CFG_DNS:` | `a.b.c.d` (not needed with `dhcp`) |
 | `CFG_BRIDGE:` | `a.b.c.d` of the bridge host (UDP 1885, firmware download on 8266) |
 | `CFG_SSID:`, `CFG_PASS:` | rest of the line, `;` and `=` allowed |
