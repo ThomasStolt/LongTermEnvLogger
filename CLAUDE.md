@@ -69,7 +69,7 @@ Every ~5 minutes (triggered by external hardware timer):
 
 Key pins: GPIO12/GPIO14 (I2C SDA/SCL to the SHT40 at 0x44), GPIO13 (scope timing marker), GPIO15 (DONE/power-cut), A0 (battery ADC).
 
-Static IP: network prefix from `credentials.h` + `.<room_number>`. The room number (1–254) is stored in flash by the first cable flash (OTA site images carry room 0) and also serves as the MQTT topic identifier. OTA: `tool/ota_publish.py`; `code/LTL_sensor/private.key` is gitignored and must never be committed.
+Static IP: network prefix from `credentials.h` + `.<room_number>`. The room number (1–254) is stored in flash by the first cable flash (OTA site images carry room 0) and also serves as the MQTT topic identifier. OTA: `tool/ota_publish.py` releases to the Go bridge's admin API (canary rooms, then all); `code/LTL_sensor/private.key` is gitignored and must never be committed.
 
 ### Programmer Tool (`tool/ltl_programmer.py`)
 

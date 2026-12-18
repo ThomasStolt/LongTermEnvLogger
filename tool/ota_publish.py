@@ -1,26 +1,31 @@
 #!/usr/bin/env python3
-"""Build signed sensor firmware and hand it to a bridge for an over-the-air update.
+"""Build signed sensor firmware and release it to an ltl-bridge for an over-the-air update.
 
-    # the site image, for every sensor of that bridge (they keep their room number in flash):
-    python3 tool/ota_publish.py --credentials credentials_<site>.h --host user@bridge-host --remote-dir ltl/fw
-    # an image for single rooms only (test a new firmware on one sensor first; ahead of the site image):
-    python3 tool/ota_publish.py ... --room 101
+    # build the site image, upload it, update the canary room(s) first:
+    python3 tool/ota_publish.py --credentials credentials_<site>.h --bridge http://bridge-host:8266 \\
+        --admin-token-file ~/.config/ltl/<site>-admin.token --rooms 247
+    # once the canary reports the new version: every room, in two waves
+    python3 tool/ota_publish.py --bridge http://bridge-host:8266 --admin-token-file ~/.config/ltl/<site>-admin.token \\
+        --rollout all
+    # cable build with UART output (room compiled in, for a board without a room in flash):
+    python3 tool/ota_publish.py --credentials credentials_<site>.h --room 247 --debug --build-only out/
 
-The image gets a new version (UTC build time) and is signed with the keys in code/LTL_sensor/; it is copied as
-all.bin + all.version (or <room>.bin + <room>.version) into the bridge's fw directory. The bridge answers each
-sensor's next datagram with "OK;UPDATE"; the sensor fetches and installs the image. Publishing the site image removes
-the single-room images, so every sensor follows it again.
-A room image has the room compiled in: a sensor that has no room in flash yet (firmware before 2026-12-18) stores it.
-Test a new firmware on one sensor (home) before publishing it to a whole building: an image that cannot connect
-can only be replaced with the programming cable.
-
---build-only DIR writes the image(s) to DIR instead (for a cable flash: --room N --debug adds UART output).
+The image is the site image (room 0: every sensor uses the room in its flash), versioned with the UTC build
+time and signed with the keys in code/LTL_sensor/. The bridge verifies the signature, stores the release and
+offers it (reply OK;UPDATE) to the rooms of the rollout. The admin token is LTL_ADMIN_TOKEN from the bridge's
+env file, kept in a file outside the repository (mode 600); it is never printed.
+Test a new firmware on one sensor before rolling it out: an image that cannot connect can only be replaced
+with the programming cable.
 """
 import argparse
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -53,35 +58,66 @@ def build(room: int, credentials: Path, version: str, out: Path, name: str, debu
         return image
 
 
+def admin(bridge: str, token: str, path: str, body: bytes) -> str:
+    """PUT body to the bridge's admin API; return its answer, exit with it on an error (never with the token)."""
+    req = urllib.request.Request(bridge.rstrip("/") + path, data=body, method="PUT",
+                                 headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read().decode()
+    except urllib.error.HTTPError as e:
+        sys.exit(f"{path.split('?')[0]}: HTTP {e.code}: {e.read().decode().strip()}")
+    except urllib.error.URLError as e:
+        sys.exit(f"bridge not reachable: {e.reason}")
+
+
+def release(bridge: str, token: str, version: str, image: bytes) -> str:
+    """Upload a signed image; no sensor gets it before a rollout names its room."""
+    return admin(bridge, token, "/admin/release?version=" + urllib.parse.quote(version, safe=""), image)
+
+
+def rollout(bridge: str, token: str, rooms) -> str:
+    """rooms: a list of canary rooms, or "all" (also resumes a halted rollout)."""
+    return admin(bridge, token, "/admin/rollout", json.dumps({"rooms": rooms}).encode())
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--credentials", type=Path, required=True, help="e.g. credentials_home.h")
-    ap.add_argument("--room", type=int, action="append", default=[], help="image for this room only (repeatable)")
-    ap.add_argument("--host", help="ssh target of the bridge host, e.g. user@bridge-host")
-    ap.add_argument("--remote-dir", default="ltl/fw", help="the bridge's fw directory on that host")
-    ap.add_argument("--build-only", type=Path, help="write the image(s) here instead of publishing")
+    ap.add_argument("--credentials", type=Path, help="e.g. credentials_home.h (needed to build)")
+    ap.add_argument("--bridge", help="the bridge's HTTP address, e.g. http://bridge-host:8266")
+    ap.add_argument("--admin-token-file", type=Path, help="file holding the bridge's LTL_ADMIN_TOKEN")
+    ap.add_argument("--rooms", type=int, nargs="+", help="build, release, and update these rooms first")
+    ap.add_argument("--rollout", choices=["all"], help="update every room with the current release (no build)")
+    ap.add_argument("--build-only", type=Path, help="write the image to this directory instead of releasing it")
+    ap.add_argument("--room", type=int, default=0, help="with --build-only: compile this room in (cable flash)")
     ap.add_argument("--debug", action="store_true", help="UART debug output (cable builds only)")
     args = ap.parse_args()
-    credentials = args.credentials if args.credentials.is_file() else PROJECT_ROOT / args.credentials
+    credentials = None
+    if args.credentials:
+        credentials = args.credentials if args.credentials.is_file() else PROJECT_ROOT / args.credentials
     version = firmware_version()
+
+    if args.build_only:
+        if not credentials:
+            sys.exit("--credentials is needed to build")
+        image = build(args.room, credentials, version, args.build_only, str(args.room or "ltl"), args.debug)
+        print(f"{image} ({image.stat().st_size} bytes), version {version}")
+        return
+    if bool(args.rooms) == bool(args.rollout):
+        sys.exit("give --rooms N [N ...] (new release for these rooms) or --rollout all")
+    if not (args.bridge and args.admin_token_file):
+        sys.exit("--bridge and --admin-token-file are needed")
+    token = args.admin_token_file.expanduser().read_text().strip()
+    if args.rollout:
+        print(rollout(args.bridge, token, "all"), end="")
+        return
+    if not credentials:
+        sys.exit("--credentials is needed to build")
     with tempfile.TemporaryDirectory() as tmp:
-        out = args.build_only or Path(tmp)
-        images = [build(r, credentials, version, out, str(r), args.debug) for r in args.room] or \
-                 [build(0, credentials, version, out, "all", args.debug)]
-        for image in images:
-            print(f"{image} ({image.stat().st_size} bytes), version {version}")
-        if args.build_only:
-            return
-        if not args.host:
-            sys.exit("--host is needed to publish (or use --build-only)")
-        d = args.remote_dir
-        subprocess.run(["ssh", args.host, f"mkdir -p {d}"], check=True)
-        # images first, versions last: the bridge offers an update only once both are there
-        subprocess.run(["scp", "-q", *images, f"{args.host}:{d}/"], check=True)
-        subprocess.run(["scp", "-q", *[i.with_suffix(".version") for i in images], f"{args.host}:{d}/"], check=True)
-        if not args.room:  # the site image replaces any single-room images
-            subprocess.run(["ssh", args.host, f"rm -f {d}/[0-9]*.version {d}/[0-9]*.bin"], check=True)
-        print(f"published to {args.host}:{d}; each sensor updates on its next wake")
+        image = build(0, credentials, version, Path(tmp), "ltl")
+        print(f"built {image.name} ({image.stat().st_size} bytes), version {version}")
+        print(release(args.bridge, token, version, image.read_bytes()), end="")
+    print(rollout(args.bridge, token, args.rooms), end="")
 
 
 if __name__ == "__main__":

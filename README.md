@@ -466,33 +466,34 @@ The Python bridge accepts the 10-field datagrams too, so a rollback needs no ref
 
 ### Over-the-air updates
 
-Sensors are updated over WiFi, the housing stays closed. The bridge also serves firmware images over HTTP
-(port 8266) from its `fw/` directory (`--fw-dir`, default `bridge/fw/` next to the script):
-
-- `all.bin` + `all.version`: the site image for every sensor of this bridge
-- `<room>.bin` + `<room>.version`: an image for one room only; it wins over `all.*` (test a new firmware on one
-  sensor first)
-
-When a datagram's firmware version differs from the image for that room, the bridge answers `OK;UPDATE`. The sensor
-then fetches `/fw/<room>.bin` (the bridge serves it only to the IP that belongs to that room), checks the
-signature, installs it and restarts; the next datagram shows the new version in `sensor/fw/<room>`. If the
-download or the signature check fails, the sensor simply tries again on its next wake.
+Sensors are updated over WiFi, the housing stays closed. `ltl-bridge` holds one release (signed image and
+version) and a rollout: a list of canary rooms, or `all` (two waves: a random 10 %, then the rest). When a room
+of the rollout reports another version, an RSSI better than −75 dBm and a battery ADC of at least 772
+(`-update-min-adc`), the bridge answers `OK;UPDATE` (at most 5 sensors at once, 1 per access point). The sensor
+fetches `/fw/<room>.bin`, checks the signature, installs it and restarts; the next datagram shows the new
+version. After 3 attempts a room gets no more offers, and two failures within one wave halt the rollout
+(`--rollout all` resumes it). Every step is logged in the InfluxDB measurement `ltl_ota`.
 
 Images are signed: `code/LTL_sensor/public.key` is compiled into the firmware, and the sensor accepts only images
 signed with the matching `code/LTL_sensor/private.key`. The private key is gitignored and must never be committed;
-keep a backup outside the repository. Without it, sensors can only be updated with the programming cable.
+keep a backup outside the repository. Without it, sensors can only be updated with the programming cable. The
+bridge checks the signature too, with its copy of `public.key`.
 
 The room number is kept in the sensor's flash: the first cable flash stores it, so one site image fits every
-sensor of a site. Build and publish with:
+sensor of a site. Build and release with (the admin token is `LTL_ADMIN_TOKEN` from the bridge's env file, kept
+in a file with mode 600 outside the repository):
 
 ```bash
-python3 tool/ota_publish.py --credentials credentials_<site>.h --host user@bridge-host               # site image
-python3 tool/ota_publish.py --credentials credentials_<site>.h --host user@bridge-host --room 247    # one room
+python3 tool/ota_publish.py --credentials credentials_<site>.h --bridge http://bridge-host:8266 \
+    --admin-token-file ~/.config/ltl/<site>-admin.token --rooms 247        # build, release, canary room 247
+python3 tool/ota_publish.py --bridge http://bridge-host:8266 \
+    --admin-token-file ~/.config/ltl/<site>-admin.token --rollout all      # then every room
 python3 tool/ota_publish.py --credentials credentials_<site>.h --room 247 --debug --build-only out/  # cable build with UART output
 ```
 
-Publishing a site image removes the single-room images. Test a new firmware on one sensor before publishing it to
-a whole building: an image that cannot connect can only be replaced with the programming cable.
+Test a new firmware on one sensor before rolling it out to a whole building: an image that cannot connect can
+only be replaced with the programming cable. (The Python bridge, kept for a rollback, serves `fw/all.bin` or
+`fw/<room>.bin` from its `--fw-dir` instead.)
 
 ### Lost measurements on enterprise WiFi
 
