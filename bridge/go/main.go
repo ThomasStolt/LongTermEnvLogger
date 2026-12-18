@@ -14,7 +14,7 @@ import (
 
 func main() {
 	udpAddr := flag.String("udp", ":1885", "UDP address for sensor datagrams")
-	httpAddr := flag.String("http", ":8266", "HTTP address for /fw/ltl.bin and /admin/*")
+	httpAddr := flag.String("http", ":8266", "HTTP address for /fw/<room>.bin and /admin/*")
 	fwDir := flag.String("fw-dir", "/opt/ltl/fw", "public.key, images, manifest.json, state.json")
 	spoolPath := flag.String("spool", "/var/lib/ltl/spool", "measurements waiting for InfluxDB")
 	influxURL := flag.String("influx-url", "http://localhost:8086", "InfluxDB 2 base URL; token in $INFLUX_TOKEN")

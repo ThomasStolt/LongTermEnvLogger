@@ -51,8 +51,8 @@ IPAddress subnet  ((_subnet_bits>>24)&0xFF, (_subnet_bits>>16)&0xFF,
                    (_subnet_bits>>8)&0xFF,   _subnet_bits&0xFF);
 IPAddress dns     (dns_a, dns_b, dns_c, dns_d);
 
-// Readings go as one UDP datagram to bridge/ltl_udp_bridge.py on the host named mqtt_server, which answers "OK"
-// or "OK;UPDATE". No TCP/MQTT handshakes on the sensor. (bridge/go answers "UPD" and serves /fw/ltl.bin: not yet.)
+// Readings go as one UDP datagram to the bridge on the host named mqtt_server (bridge/go, or the older
+// bridge/ltl_udp_bridge.py), which answers "OK" or "OK;UPDATE". No TCP/MQTT handshakes on the sensor.
 const uint16_t udp_port = 1885;
 // Over-the-air update: on the bridge's reply "OK;UPDATE" the sensor fetches http://<mqtt_server>:8266/fw/<room>.bin.
 // The build signs the image (code/LTL_sensor/private.key, never committed); the firmware installs only images

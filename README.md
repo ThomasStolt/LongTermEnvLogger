@@ -352,10 +352,9 @@ room;temp;hum;adc;awake_ms;pinned;rssi;bssid;channel;fw
 253;21.04;40.5;845;1290;1;-51;788A20D17751;1;261218-2034
 ```
 
-`fw` is the firmware version (UTC build time). There are two bridges. The firmware in this repository speaks the
-protocol of the Python bridge, which runs at the school. The Go bridge runs at home and is meant to replace it,
-but it does not drive updates of the current firmware yet: it answers `UPD` instead of `OK;UPDATE` and serves
-`/fw/ltl.bin` instead of `/fw/<room>.bin`. Forwarding data already works with both.
+`fw` is the firmware version (UTC build time). Both bridges speak the same protocol: they answer `OK`, or
+`OK;UPDATE` when the sensor should fetch `/fw/<room>.bin` from port 8266. `ltl-bridge` (Go) is the bridge
+in use; `bridge/ltl_udp_bridge.py` stays for a rollback.
 
 #### Python bridge (`bridge/ltl_udp_bridge.py`, MQTT)
 
@@ -401,13 +400,13 @@ options out to publish to MQTT only. The bridge runs with paho-mqtt 1.x and 2.x 
 
 #### Go bridge (`ltl-bridge`, `bridge/go/`)
 
-`ltl-bridge` (Go, `bridge/go/`) answers every valid datagram at once with `OK`, or `UPD` when the sensor should
+`ltl-bridge` (Go, `bridge/go/`) answers every valid datagram at once with `OK`, or `OK;UPDATE` when the sensor should
 update its firmware. It writes the measurement to InfluxDB 2 as
 `ltl,room=253 temp=…,hum=…,volt=…i,awake=…i,pinned=…i,rssi=…i,bssid="…",channel=…i,fw="…"`.
 Measurements wait in an on-disk spool (`/var/lib/ltl/spool`) until InfluxDB accepts them, so a slow or missing
 database never keeps a sensor awake. There is no MQTT output.
 
-Port 8266 serves the signed firmware (`/fw/ltl.bin`) and the admin API for the programmer tool
+Port 8266 serves the signed firmware (`/fw/<room>.bin`, only to the IP that room last reported from) and the admin API for the programmer tool
 (`PUT /admin/release`, `PUT /admin/rollout`, token in `LTL_ADMIN_TOKEN`). Update events go to the measurement
 `ltl_ota`. Rollout rules: see `docs/superpowers/specs/2026-12-16-ota-updates-design.md`.
 

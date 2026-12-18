@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"time"
 )
 
@@ -18,7 +20,7 @@ import (
 // An empty token disables the admin API.
 func (o *OTA) Handler(token string) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/fw/ltl.bin", o.serveFirmware)
+	mux.HandleFunc("/fw/", o.serveFirmware)
 	mux.HandleFunc("/admin/release", admin(token, o.handleRelease))
 	mux.HandleFunc("/admin/rollout", admin(token, o.handleRollout))
 	return mux
@@ -48,17 +50,25 @@ func failCode(err error, clientCode int) int {
 	return clientCode
 }
 
+var fwPath = regexp.MustCompile(`^/fw/([0-9]{1,3})\.bin$`)
+
+// serveFirmware sends the released image as /fw/<room>.bin, the path the firmware fetches after OK;UPDATE,
+// and only to the IP that room last reported from (so no other device can fetch it as that room).
 func (o *OTA) serveFirmware(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "use GET", http.StatusMethodNotAllowed)
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	file := ""
 	o.mu.Lock()
-	file := o.m.File
-	for room, rs := range o.st.Rooms {
-		if rs.Pending && rs.IP == ip {
-			o.event(room, "started", o.m.Version, rs.Attempts, time.Now())
+	if m := fwPath.FindStringSubmatch(r.URL.Path); m != nil {
+		room, _ := strconv.Atoi(m[1])
+		if rs := o.st.Rooms[room]; rs != nil && rs.IP == ip {
+			file = o.m.File
+			if rs.Pending && file != "" {
+				o.event(room, "started", o.m.Version, rs.Attempts, time.Now())
+			}
 		}
 	}
 	o.mu.Unlock()

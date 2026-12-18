@@ -58,7 +58,7 @@ func TestAdminReleaseRolloutAndDownload(t *testing.T) {
 	if o.Decide(reading(253, "AA", oldFW), "127.0.0.1", time.Now()) != replyUpdate {
 		t.Fatal("canary should get UPD")
 	}
-	resp, err := http.Get(srv.URL + "/fw/ltl.bin")
+	resp, err := http.Get(srv.URL + "/fw/253.bin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,11 +76,44 @@ func TestDownloadBeforeAnyRelease(t *testing.T) {
 	o := LoadOTA(t.TempDir(), nil, 772, nil)
 	srv := httptest.NewServer(o.Handler(""))
 	defer srv.Close()
-	resp, _ := http.Get(srv.URL + "/fw/ltl.bin")
+	o.Decide(reading(253, "AA", oldFW), "127.0.0.1", time.Now()) // the room is known, but nothing is released
+	resp, _ := http.Get(srv.URL + "/fw/253.bin")
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatal(resp.Status)
 	}
 	if code, _ := put(t, srv.URL+"/admin/rollout", "", []byte(`{"rooms":"all"}`)); code != http.StatusUnauthorized {
 		t.Fatal("empty token must disable the admin API")
+	}
+}
+
+func TestDownloadOnlyToTheRoomsOwnIP(t *testing.T) {
+	o, _ := newTestOTA(t)
+	srv := httptest.NewServer(o.Handler(""))
+	defer srv.Close()
+	get := func(path string) int {
+		t.Helper()
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := get("/fw/253.bin"); got != http.StatusNotFound {
+		t.Fatal("a room that never reported must get 404, got", got)
+	}
+	o.Decide(reading(253, "AA", oldFW), "127.0.0.1", t0) // the test client's address
+	o.Decide(reading(101, "BB", oldFW), "10.0.0.101", t0)
+	for path, want := range map[string]int{
+		"/fw/253.bin":   http.StatusOK,       // own IP; a sensor may fetch without being in the rollout
+		"/fw/101.bin":   http.StatusNotFound, // another room's IP
+		"/fw/0253.bin":  http.StatusNotFound, // 4 digits
+		"/fw/253.bin.x": http.StatusNotFound,
+		"/fw/abc.bin":   http.StatusNotFound,
+		"/fw/ltl.bin":   http.StatusNotFound, // the old path is gone
+	} {
+		if got := get(path); got != want {
+			t.Errorf("%s: got %d, want %d", path, got, want)
+		}
 	}
 }
