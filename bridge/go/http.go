@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -53,7 +54,8 @@ func failCode(err error, clientCode int) int {
 var fwPath = regexp.MustCompile(`^/fw/([0-9]{1,3})\.bin$`)
 
 // serveFirmware sends the released image as /fw/<room>.bin, the path the firmware fetches after OK;UPDATE,
-// and only to the IP that room last reported from (so no other device can fetch it as that room).
+// and only to the IP that room last reported from, which must end in the room number, like the sensor's
+// static IP (the image holds the WiFi password, and any host can send a datagram for any room).
 func (o *OTA) serveFirmware(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "use GET", http.StatusMethodNotAllowed)
@@ -64,7 +66,7 @@ func (o *OTA) serveFirmware(w http.ResponseWriter, r *http.Request) {
 	o.mu.Lock()
 	if m := fwPath.FindStringSubmatch(r.URL.Path); m != nil {
 		room, _ := strconv.Atoi(m[1])
-		if rs := o.st.Rooms[room]; rs != nil && rs.IP == ip {
+		if rs := o.st.Rooms[room]; rs != nil && rs.IP == ip && strings.HasSuffix(ip, "."+strconv.Itoa(room)) {
 			file = o.m.File
 			if rs.Pending && file != "" {
 				o.event(room, "started", o.m.Version, rs.Attempts, time.Now())
