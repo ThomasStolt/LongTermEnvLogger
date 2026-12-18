@@ -1,4 +1,4 @@
-// Command ltl-bridge receives LongTermEnvLogger datagrams over UDP, answers OK or UPD at once,
+// Command ltl-bridge receives LongTermEnvLogger datagrams over UDP, answers OK or OK;UPDATE at once,
 // spools the measurements to InfluxDB and serves signed firmware updates.
 package main
 

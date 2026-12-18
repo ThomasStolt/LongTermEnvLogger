@@ -53,10 +53,10 @@ func TestCanaryGetsUpdateOthersGetOK(t *testing.T) {
 	if got := o.Decide(reading(101, "BB", oldFW), "x", t0); got != "OK" {
 		t.Fatal("room 101 is not in the rollout, got", got)
 	}
-	if got := o.Decide(reading(253, "AA", oldFW), "x", t0); got != "UPD" {
+	if got := o.Decide(reading(253, "AA", oldFW), "x", t0); got != replyUpdate {
 		t.Fatal(got)
 	}
-	if got := o.Decide(reading(253, "AA", oldFW), "x", t0.Add(time.Second)); got != "UPD" {
+	if got := o.Decide(reading(253, "AA", oldFW), "x", t0.Add(time.Second)); got != replyUpdate {
 		t.Fatal("a resend within the slot gets UPD again, got", got)
 	}
 	if got := o.Decide(reading(253, "AA", targetFW), "x", t0.Add(20*time.Second)); got != "OK" {
@@ -81,7 +81,7 @@ func TestWeakSignalOrLowBatteryGetsOK(t *testing.T) {
 	low.ADC = 771
 	good := reading(3, "CC", oldFW)
 	good.RSSI = -74
-	if o.Decide(weak, "x", t0) != "OK" || o.Decide(low, "x", t0) != "OK" || o.Decide(good, "x", t0) != "UPD" {
+	if o.Decide(weak, "x", t0) != "OK" || o.Decide(low, "x", t0) != "OK" || o.Decide(good, "x", t0) != replyUpdate {
 		t.Fatal("RSSI must be better than -75 and ADC at least 772")
 	}
 }
@@ -89,18 +89,18 @@ func TestWeakSignalOrLowBatteryGetsOK(t *testing.T) {
 func TestSlotsPerAccessPointAndSite(t *testing.T) {
 	o, _ := newTestOTA(t)
 	o.SetRollout(Rooms{List: []int{1, 2, 3, 4, 5, 6, 7}}, t0)
-	if o.Decide(reading(1, "AA", oldFW), "x", t0) != "UPD" || o.Decide(reading(2, "AA", oldFW), "x", t0) != "OK" {
+	if o.Decide(reading(1, "AA", oldFW), "x", t0) != replyUpdate || o.Decide(reading(2, "AA", oldFW), "x", t0) != "OK" {
 		t.Fatal("only one update per access point at a time")
 	}
 	for room, ap := range map[int]string{3: "B", 4: "C", 5: "D", 6: "E"} {
-		if got := o.Decide(reading(room, ap, oldFW), "x", t0); got != "UPD" {
+		if got := o.Decide(reading(room, ap, oldFW), "x", t0); got != replyUpdate {
 			t.Fatalf("room %d: %s", room, got)
 		}
 	}
 	if o.Decide(reading(7, "F", oldFW), "x", t0) != "OK" {
 		t.Fatal("at most 5 updates on the site at a time")
 	}
-	if o.Decide(reading(2, "AA", oldFW), "x", t0.Add(61*time.Second)) != "UPD" {
+	if o.Decide(reading(2, "AA", oldFW), "x", t0.Add(61*time.Second)) != replyUpdate {
 		t.Fatal("the slot of room 1 is free after 60 s")
 	}
 }
@@ -110,7 +110,7 @@ func TestFailuresHaltAndThreeAttempts(t *testing.T) {
 	o.SetRollout(Rooms{List: []int{253}}, t0)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
 	o.Decide(reading(253, "AA", oldFW), "x", at(0)) // attempt 1
-	if o.Decide(reading(253, "AA", oldFW), "x", at(5)) != "UPD" {
+	if o.Decide(reading(253, "AA", oldFW), "x", at(5)) != replyUpdate {
 		t.Fatal("first failure: next attempt right away")
 	} // attempt 2
 	if o.Decide(reading(253, "AA", oldFW), "x", at(10)) != "OK" {
@@ -120,7 +120,7 @@ func TestFailuresHaltAndThreeAttempts(t *testing.T) {
 		t.Fatal("halted event missing")
 	}
 	o.SetRollout(Rooms{List: []int{253}}, at(11)) // resume
-	if o.Decide(reading(253, "AA", oldFW), "x", at(15)) != "UPD" {
+	if o.Decide(reading(253, "AA", oldFW), "x", at(15)) != replyUpdate {
 		t.Fatal("resumed: attempt 3")
 	}
 	if o.Decide(reading(253, "AA", oldFW), "x", at(20)) != "OK" {
@@ -231,7 +231,7 @@ func TestRolloutToAllRunsTwoWaves(t *testing.T) {
 	o.SetRollout(Rooms{All: true}, t0)
 	var wave1 []int
 	for room := 1; room <= 20; room++ {
-		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0) == "UPD" {
+		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", t0) == replyUpdate {
 			wave1 = append(wave1, room)
 		}
 	}
@@ -248,7 +248,7 @@ func TestRolloutToAllRunsTwoWaves(t *testing.T) {
 		if inWave1[room] {
 			continue
 		}
-		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", later) == "UPD" {
+		if o.Decide(reading(room, fmt.Sprintf("AP%02d", room), oldFW), "x", later) == replyUpdate {
 			upd++
 		}
 	}

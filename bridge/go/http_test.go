@@ -55,7 +55,7 @@ func TestAdminReleaseRolloutAndDownload(t *testing.T) {
 		t.Fatal("bad rooms accepted")
 	}
 
-	if o.Decide(reading(253, "AA", oldFW), "127.0.0.1", time.Now()) != "UPD" {
+	if o.Decide(reading(253, "AA", oldFW), "127.0.0.1", time.Now()) != replyUpdate {
 		t.Fatal("canary should get UPD")
 	}
 	resp, err := http.Get(srv.URL + "/fw/ltl.bin")

@@ -51,7 +51,8 @@ func TestBridgeEndToEnd(t *testing.T) {
 		n, err := c.Read(buf)
 		return string(buf[:n]), err
 	}
-	if got, err := send("253;21.04;40.5;845;1290;1;-51;788A20D17751;1;" + oldFW); got != "UPD" {
+	// the exact reply the deployed firmware installs on (anything else counts as a plain OK)
+	if got, err := send("253;21.04;40.5;845;1290;1;-51;788A20D17751;1;" + oldFW); got != "OK;UPDATE" {
 		t.Fatal("canary:", got, err)
 	}
 	if got, err := send("101;20.10;41.0;845;1290;1;-51;788A20D17751;1;" + oldFW); got != "OK" {

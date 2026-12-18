@@ -13,6 +13,10 @@ import (
 	"time"
 )
 
+// replyUpdate tells the sensor to fetch /fw/<room>.bin. The firmware installs only on exactly this reply;
+// any other reply is a plain acknowledgement to it.
+const replyUpdate = "OK;UPDATE"
+
 // Rollout rules, spec section 4d.
 const (
 	slotsSite    = 5
@@ -20,7 +24,7 @@ const (
 	slotTimeout  = 60 * time.Second
 	minRSSI      = -75 // an update needs an RSSI better than this
 	maxAttempts  = 3
-	silentLimit  = 15 * time.Minute // no datagram this long after UPD = failed
+	silentLimit  = 15 * time.Minute // no datagram this long after replyUpdate = failed
 	haltFailures = 2                // failures within one wave stop the rollout
 	staleAfter   = 24 * time.Hour   // a room silent this long is dead for wave logic
 )
@@ -62,7 +66,7 @@ type RoomState struct {
 	LastSeen  time.Time `json:"last_seen"`
 	Attempts  int       `json:"attempts"`
 	LastOffer time.Time `json:"last_offer"`
-	Pending   bool      `json:"pending"`  // got UPD, outcome not known yet
+	Pending   bool      `json:"pending"`  // got replyUpdate, outcome not known yet
 	Wave      int       `json:"wave"`     // 1 or 2 while rooms is "all"
 	Eligible  bool      `json:"eligible"` // last reading had RSSI and battery for an update
 }
@@ -79,7 +83,7 @@ type slot struct {
 	until time.Time
 }
 
-// OTA decides OK or UPD per datagram. manifest.json and state.json in Dir survive restarts.
+// OTA decides OK or replyUpdate per datagram. manifest.json and state.json in Dir survive restarts.
 type OTA struct {
 	mu     sync.Mutex
 	Dir    string
@@ -165,7 +169,7 @@ func (o *OTA) event(room int, ev, version string, attempt int, now time.Time) {
 	}
 }
 
-// Decide returns "OK" or "UPD" for a valid reading that came from ip.
+// Decide returns "OK" or replyUpdate for a valid reading that came from ip.
 func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -187,7 +191,7 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 			o.finishLocked(r.Room, rs, "succeeded", now)
 		case d >= 0 && d < slotTimeout:
 			if o.Pub != nil && o.st.Status == "running" {
-				return "UPD" // resend of the datagram that got UPD
+				return replyUpdate // resend of the datagram that got the offer
 			}
 			return "OK" // halted or disabled meanwhile; the pending offer fails later
 		default:
@@ -213,7 +217,7 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 	rs.LastOffer, rs.Pending = now, true
 	o.event(r.Room, "offered", o.m.Version, rs.Attempts, now)
 	o.saveLocked()
-	return "UPD"
+	return replyUpdate
 }
 
 func (o *OTA) offerableLocked(r Reading, rs *RoomState) bool {
