@@ -43,13 +43,11 @@ func ParseDatagram(b []byte) (Reading, error) {
 		return v
 	}
 	r := Reading{Room: num(f[0], 1, 9999), ADC: num(f[3], 0, 1023), Awake: num(f[4], 0, 600000),
-		Pinned: num(f[5], 0, 12), RSSI: num(f[6], -120, 0), Channel: num(f[8], 1, 14), Temp: f[1], Hum: f[2]}
+		Pinned: num(f[5], 0, 32), RSSI: num(f[6], -120, 0), Channel: num(f[8], 1, 14), Temp: f[1], Hum: f[2]}
 	if err != nil {
 		return Reading{}, err
 	}
-	switch r.Pinned {
-	case 0, 1, 2, 10, 11, 12:
-	default:
+	if r.Pinned%10 > 2 { // 0/1/2, +10 IP re-applied, +20 second send round
 		return Reading{}, fmt.Errorf("bad pinned %d", r.Pinned)
 	}
 	for _, v := range []string{r.Temp, r.Hum} {

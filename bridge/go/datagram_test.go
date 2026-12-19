@@ -26,9 +26,13 @@ func TestSensorReadFailedKeepsTempAndHumEmpty(t *testing.T) {
 	}
 }
 
-func TestPinnedIPRepairedAccepted(t *testing.T) {
-	if _, err := ParseDatagram([]byte("101;21.4;45.2;712;380;11;-67;F09FC2A1B2C3;6;5.1.0")); err != nil {
-		t.Fatal(err)
+// pinned = 0/1/2, +10 (IP re-applied), +20 (second send round), +30 (both); same set as the Python bridge.
+func TestPinnedValues(t *testing.T) {
+	for p := 0; p <= 40; p++ {
+		_, err := ParseDatagram([]byte(fmt.Sprintf("101;21.4;45.2;712;380;%d;-67;F09FC2A1B2C3;6;5.1.0", p)))
+		if want := p <= 32 && p%10 <= 2; (err == nil) != want {
+			t.Errorf("pinned %d: err %v, want accepted=%v", p, err, want)
+		}
 	}
 }
 
