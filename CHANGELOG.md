@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`tool/mqtt_consumer_to_ltl.py`** — one-time copy of telegraf's `mqtt_consumer` history into `ltl`
 - **Over-the-air updates** (`code/LTL_sensor/LTL_sensor.ino`, `bridge/ltl_udp_bridge.py`, `tool/ota_publish.py`):
   the datagram carries the firmware version (`sensor/fw/<room>`); the bridge serves signed images over HTTP
   (port 8266, only to the IP of that room) and answers `OK;UPDATE` when the version differs; the sensor fetches,
@@ -63,6 +64,11 @@
 
 ### Changed
 
+- **`bridge/go`** — answers `OK;UPDATE` and serves `/fw/<room>.bin` (only to the room's own IP), the protocol of
+  the deployed firmware, and accepts `pinned` 20–32 (second send round); runs at the school instead of the Python
+  bridge
+- **`tool/ota_publish.py`** — releases through the bridge's admin API (`--rooms` canary, then `--rollout all`)
+  instead of copying image files
 - **`bridge/ltl_udp_bridge.py`** — every log line starts with the UTC time
 - **`code/LTL_sensor/LTL_sensor.ino`** — `awake_ms` is the time of the attempt that reached the bridge, so
   `sensor/awake/<room>` shows per room how close a site's WiFi comes to the two timeouts (2 s connect, 1.5 s

@@ -45,11 +45,10 @@ If you think about it in detail, this project is not quite as trivial as it firs
 
 <a href="https://raw.githubusercontent.com/ThomasStolt/LongTermEnvLogger/master/images/architecture.svg"><img src="images/architecture.svg" width="100%" alt="School deployment: sensors send one UDP datagram over WiFi to the LTL bridge, which answers OK and writes to InfluxDB; Grafana shows the data"></a>
 
-This is the planned deployment at the school. Every sensor wakes about every 5 minutes, measures and sends one
+This is the deployment at the school. Every sensor wakes about every 5 minutes, measures and sends one
 UDP datagram (port 1885) to the bridge. The bridge answers `OK` at once, so the sensor cuts its own power after
 about 1.3 s, and writes the measurement to InfluxDB, where Grafana shows it. There is no MQTT broker in this
-setup. The bridge is the Go binary `ltl-bridge` (see [Bridges](#bridges)); it already runs at home. The
-school still uses `bridge/ltl_udp_bridge.py`, which needs an MQTT broker before it sends the `OK`, until it migrates.
+setup. The bridge is the Go binary `ltl-bridge` (see [Bridges](#bridges)); home and school both run it.
 
 Below the system, one wake of a sensor is drawn to scale: about 300 s asleep and about 1.3 s awake. Detail A
 enlarges the awake phase with its parallel steps (ESP8266, SHT40, WiFi). `images/architecture_wake.py` regenerates

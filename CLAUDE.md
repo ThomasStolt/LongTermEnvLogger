@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 LongTermEnvLogger is a battery-powered WiFi environmental sensor system for long-term temperature monitoring in buildings. It consists of:
 - **ESP8266 firmware** (Arduino/C++) — two sketches: setup discovery and production measurement
 - **Python TUI programmer** (`tool/ltl_programmer.py`) — flashes and configures sensors via Textual
-- **UDP → MQTT bridge** (`bridge/ltl_udp_bridge.py`) — runs on the broker host, publishes the sensors' datagrams
+- **Bridge** (`bridge/go`, `ltl-bridge`) — runs on the InfluxDB host, writes the sensors' datagrams to InfluxDB and serves firmware updates; `bridge/ltl_udp_bridge.py` (UDP → MQTT) is kept for a rollback
 - **KiCad PCB** — hardware schematic and layout
 
 ## Development Commands
