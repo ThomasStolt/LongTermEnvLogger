@@ -63,7 +63,8 @@ func TestCanaryGetsUpdateOthersGetOK(t *testing.T) {
 		t.Fatal(got)
 	}
 	for _, want := range []string{
-		`ltl_ota,room=253 event="offered",version="5.2.0+cd34ef5",attempt=1i 1765900000000000000`,
+		`ltl_ota,room=253 event="queued",version="5.2.0+cd34ef5",attempt=0i 1765900000000000000`,
+		`ltl_ota,room=253 event="offered",version="5.2.0+cd34ef5",attempt=1i 1765900000000000001`, // 1 ns after queued: no event overwrites another
 		`ltl_ota,room=253 event="succeeded"`,
 	} {
 		if !hasEvent(*events, want) {
@@ -135,13 +136,32 @@ func TestSilentSensorCountsAsFailed(t *testing.T) {
 	o, events := newTestOTA(t)
 	o.SetRollout(Rooms{List: []int{253}}, t0)
 	o.Decide(reading(253, "AA", oldFW), "x", t0)
-	o.Tick(t0.Add(14 * time.Minute))
+	o.Tick(t0.Add(29 * time.Minute)) // 30 min: at a 50 % arrival rate, 15 min (3 wakes) were lost in 1 of 8 updates
 	if hasEvent(*events, `event="failed"`) {
 		t.Fatal("too early")
 	}
-	o.Tick(t0.Add(16 * time.Minute))
+	o.Tick(t0.Add(31 * time.Minute))
 	if !hasEvent(*events, `ltl_ota,room=253 event="failed"`) {
-		t.Fatal("no datagram for 15 min after UPD is a failure")
+		t.Fatal("no datagram for 30 min after UPD is a failure")
+	}
+}
+
+// The update worked but every datagram for 30 min was lost: the first one with the new version still counts as success.
+func TestLateSuccessAfterSilence(t *testing.T) {
+	o, events := newTestOTA(t)
+	o.SetRollout(Rooms{List: []int{253}}, t0)
+	o.Decide(reading(253, "AA", oldFW), "x", t0)
+	o.Tick(t0.Add(31 * time.Minute))
+	if o.st.WaveFailures != 1 {
+		t.Fatal("silence must count as a failure first")
+	}
+	o.Decide(reading(253, "AA", targetFW), "x", t0.Add(35*time.Minute))
+	if !hasEvent(*events, `ltl_ota,room=253 event="succeeded",version="5.2.0+cd34ef5",attempt=1i`) || o.st.WaveFailures != 0 {
+		t.Fatalf("late success not recorded (failures %d): %q", o.st.WaveFailures, *events)
+	}
+	o.Decide(reading(253, "AA", targetFW), "x", t0.Add(40*time.Minute))
+	if countEvents(*events, `event="succeeded"`) != 1 {
+		t.Fatalf("success written twice: %q", *events)
 	}
 }
 
@@ -435,5 +455,69 @@ func TestCorruptStateFallsBackToDataBridge(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(o.Dir, "state.json.bad")); err != nil {
 		t.Fatal("corrupt state.json must be moved aside:", err)
+	}
+}
+
+func countEvents(events []string, want string) int {
+	n := 0
+	for _, e := range events {
+		if strings.Contains(e, want) {
+			n++
+		}
+	}
+	return n
+}
+
+// "queued" marks every room a rollout covers that is not on the release yet, so pending updates show before the first wake.
+func TestRolloutQueuesRooms(t *testing.T) {
+	o, events := newTestOTA(t)
+	o.Decide(reading(1, "AA", oldFW), "x", t0)
+	o.Decide(reading(2, "BB", targetFW), "x", t0)
+	o.Decide(reading(3, "CC", oldFW), "x", t0)
+	o.SetRollout(Rooms{List: []int{1, 2, 4}}, t0)
+	want := map[string]int{"room=001": 1, "room=002": 0, "room=003": 0, "room=004": 1}
+	for room, n := range want {
+		if got := countEvents(*events, room+` event="queued",version="5.2.0+cd34ef5"`); got != n {
+			t.Errorf("canary: %s queued %d times, want %d: %q", room, got, n, *events)
+		}
+	}
+	o.SetRollout(Rooms{All: true}, t0.Add(time.Second))
+	want = map[string]int{"room=001": 2, "room=002": 0, "room=003": 1, "room=004": 1} // "all" covers known rooms only
+	for room, n := range want {
+		if got := countEvents(*events, room+` event="queued"`); got != n {
+			t.Errorf("all: %s queued %d times, want %d: %q", room, got, n, *events)
+		}
+	}
+}
+
+// A room the rollout covers but whose signal or battery is too weak gets one "deferred-…" event per release, not one per wake.
+func TestDeferredOncePerRelease(t *testing.T) {
+	o, events := newTestOTA(t)
+	o.SetRollout(Rooms{List: []int{1, 2}}, t0)
+	weak := reading(1, "AA", oldFW)
+	weak.RSSI = -80
+	low := reading(2, "BB", oldFW)
+	low.ADC = 700
+	other := reading(3, "CC", oldFW) // not in the rollout
+	other.RSSI = -80
+	for i := 0; i < 3; i++ {
+		at := t0.Add(time.Duration(i) * 5 * time.Minute)
+		o.Decide(weak, "x", at)
+		o.Decide(low, "x", at)
+		o.Decide(other, "x", at)
+	}
+	if countEvents(*events, `room=001 event="deferred-signal",version="5.2.0+cd34ef5"`) != 1 ||
+		countEvents(*events, `room=002 event="deferred-battery"`) != 1 || countEvents(*events, `room=003`) != 0 {
+		t.Fatalf("%q", *events)
+	}
+	k := testKey(t) // a new release defers again
+	o.Pub = &k.PublicKey
+	if err := o.Release("5.3.0", signLikeSigningPy(t, k, []byte("image2")), t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	o.SetRollout(Rooms{List: []int{1}}, t0.Add(time.Hour))
+	o.Decide(weak, "x", t0.Add(2*time.Hour))
+	if countEvents(*events, `room=001 event="deferred-signal",version="5.3.0"`) != 1 {
+		t.Fatalf("%q", *events)
 	}
 }

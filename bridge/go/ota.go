@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"sort"
 	"sync"
 	"time"
 )
@@ -24,7 +25,7 @@ const (
 	slotTimeout  = 60 * time.Second
 	minRSSI      = -75 // an update needs an RSSI better than this
 	maxAttempts  = 3
-	silentLimit  = 15 * time.Minute // no datagram this long after replyUpdate = failed
+	silentLimit  = 30 * time.Minute // no datagram this long after replyUpdate = failed (a later datagram on target still succeeds)
 	haltFailures = 2                // failures within one wave stop the rollout
 	staleAfter   = 24 * time.Hour   // a room silent this long is dead for wave logic
 )
@@ -69,6 +70,8 @@ type RoomState struct {
 	Pending   bool      `json:"pending"`  // got replyUpdate, outcome not known yet
 	Wave      int       `json:"wave"`     // 1 or 2 while rooms is "all"
 	Eligible  bool      `json:"eligible"` // last reading had RSSI and battery for an update
+	Deferred  bool      `json:"deferred"` // "deferred-…" event written for this release
+	Failed    bool      `json:"failed"`   // last offer of this release failed; a datagram on target turns it into success
 }
 
 type State struct {
@@ -183,6 +186,14 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 	}
 	rs.FW, rs.IP, rs.LastSeen = r.FW, ip, now
 	rs.Eligible = r.RSSI > minRSSI && r.ADC >= o.MinADC
+	if rs.Failed && !rs.Pending && r.FW == o.m.Version { // installed after all, its datagrams were lost
+		rs.Failed = false
+		if o.st.WaveFailures > 0 {
+			o.st.WaveFailures--
+		}
+		o.event(r.Room, "succeeded", o.m.Version, rs.Attempts, now)
+		o.saveLocked()
+	}
 	if rs.Pending {
 		// d < 0: LastOffer from state.json is ahead of a clock that restarted behind; count it as expired.
 		d := now.Sub(rs.LastOffer)
@@ -198,7 +209,19 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 			o.finishLocked(r.Room, rs, "failed", now)
 		}
 	}
-	if !o.offerableLocked(r, rs) {
+	if !o.wantedLocked(r, rs) {
+		return "OK"
+	}
+	if !rs.Eligible {
+		if !rs.Deferred { // once per release, not on every wake
+			rs.Deferred = true
+			ev := "deferred-battery"
+			if r.RSSI <= minRSSI {
+				ev = "deferred-signal"
+			}
+			o.event(r.Room, ev, o.m.Version, rs.Attempts, now)
+			o.saveLocked()
+		}
 		return "OK"
 	}
 	perAP := 0
@@ -220,11 +243,12 @@ func (o *OTA) Decide(r Reading, ip string, now time.Time) string {
 	return replyUpdate
 }
 
-func (o *OTA) offerableLocked(r Reading, rs *RoomState) bool {
+// wantedLocked: the rollout wants this room updated now, if its signal and battery allow.
+func (o *OTA) wantedLocked(r Reading, rs *RoomState) bool {
 	if o.Pub == nil || o.m.Version == "" || r.FW == o.m.Version || o.st.Status != "running" {
 		return false
 	}
-	if rs.Attempts >= maxAttempts || !rs.Eligible {
+	if rs.Attempts >= maxAttempts {
 		return false
 	}
 	if o.m.Rooms.All {
@@ -240,7 +264,7 @@ func (o *OTA) offerableLocked(r Reading, rs *RoomState) bool {
 
 // finishLocked records the outcome of an offered update.
 func (o *OTA) finishLocked(room int, rs *RoomState, outcome string, now time.Time) {
-	rs.Pending = false
+	rs.Pending, rs.Failed = false, outcome == "failed"
 	delete(o.slots, room)
 	o.event(room, outcome, o.m.Version, rs.Attempts, now)
 	if outcome == "failed" {
@@ -307,7 +331,7 @@ func (o *OTA) Release(version string, img []byte, now time.Time) error {
 	o.m = Manifest{Version: version, File: file}
 	o.st.Status, o.st.Wave, o.st.WaveFailures = "running", 0, 0
 	for _, rs := range o.st.Rooms {
-		rs.Attempts, rs.Pending, rs.Wave = 0, false, 0
+		rs.Attempts, rs.Pending, rs.Wave, rs.Deferred, rs.Failed = 0, false, 0, false, false
 	}
 	o.slots = map[int]slot{}
 	return o.saveLocked()
@@ -339,5 +363,31 @@ func (o *OTA) SetRollout(rooms Rooms, now time.Time) error {
 		o.st.Wave = 1
 		o.advanceWaveLocked(now) // nothing to do in wave 1: straight to wave 2
 	}
+	o.queueLocked(rooms, now)
 	return o.saveLocked()
+}
+
+// queueLocked writes "queued" for every covered room that is not on the release and may still be offered it,
+// so a pending update shows before the room's next wake. "all" covers the rooms seen so far.
+func (o *OTA) queueLocked(rooms Rooms, now time.Time) {
+	list := rooms.List
+	if rooms.All {
+		list = nil
+		for room := range o.st.Rooms {
+			list = append(list, room)
+		}
+		sort.Ints(list)
+	}
+	for _, room := range list {
+		rs := o.st.Rooms[room]
+		if rs == nil {
+			o.event(room, "queued", o.m.Version, 0, now)
+			continue
+		}
+		if rs.FW == o.m.Version || rs.Pending || rs.Attempts >= maxAttempts {
+			continue
+		}
+		rs.Deferred = false // a weak room reports "deferred-…" again at its next wake
+		o.event(room, "queued", o.m.Version, rs.Attempts, now)
+	}
 }

@@ -66,7 +66,10 @@
 
 - **`bridge/go`** — answers `OK;UPDATE` and serves `/fw/<room>.bin` (only to the room's own IP), the protocol of
   the deployed firmware, and accepts `pinned` 20–32 (second send round); runs at the school instead of the Python
-  bridge
+  bridge. New `ltl_ota` events: `queued` for each room a rollout covers that is not on the release yet, and
+  `deferred-signal` / `deferred-battery` once per release when a covered room's signal or battery is too weak
+  for an update. A pending update fails after 30 min without a datagram (was 15); a later datagram with the new
+  version still records `succeeded` and no longer counts as a failure of the wave
 - **`tool/ota_publish.py`** — releases through the bridge's admin API (`--rooms` canary, then `--rollout all`)
   instead of copying image files
 - **`bridge/ltl_udp_bridge.py`** — every log line starts with the UTC time
